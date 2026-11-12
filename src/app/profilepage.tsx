@@ -119,7 +119,6 @@ const ProfilePage = () => {
                                 </Pressable>
                             )}
                         </View>
-
                         <View style={[styles.detailsCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             <View style={styles.detailRow}>
                                 <View style={[styles.detailIconWrap, { backgroundColor: colors.accentSoft }]}>

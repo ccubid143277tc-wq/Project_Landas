@@ -27,10 +27,17 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Landas to show your location on the Mount Megatong map."
+          "locationWhenInUsePermission": "Allow Landas to record your location and distance while you hike."
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow Landas to take photos and pin them to your hike map.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

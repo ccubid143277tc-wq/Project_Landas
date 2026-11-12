@@ -1,10 +1,12 @@
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert,
+    Image,
     ImageBackground,
     Linking,
+    Modal,
     Platform,
     Pressable,
     StyleSheet,
@@ -16,9 +18,41 @@ import WebView, {
     type WebViewMessageEvent,
     type WebViewProps,
 } from 'react-native-webview';
+import { MAPTILER_API_KEY, SATELLITE_SOURCE } from '../constants/mapImagery';
 import { useTheme } from '../contexts/ThemeContext';
 
 const SUMMIT = { latitude: 7.5885859, longitude: 125.5493518 } as const;
+type HikePhotoPin = {
+    id: number;
+    uri: string;
+    latitude: number;
+    longitude: number;
+};
+
+const isHikePhotoPin = (value: unknown): value is HikePhotoPin => {
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+
+    const photo = value as Record<string, unknown>;
+    return (
+        typeof photo.id === 'number' &&
+        Number.isInteger(photo.id) &&
+        typeof photo.uri === 'string' &&
+        (photo.uri.startsWith('file://') ||
+            photo.uri.startsWith('content://') ||
+            photo.uri.startsWith('blob:')) &&
+        typeof photo.latitude === 'number' &&
+        Number.isFinite(photo.latitude) &&
+        photo.latitude >= -90 &&
+        photo.latitude <= 90 &&
+        typeof photo.longitude === 'number' &&
+        Number.isFinite(photo.longitude) &&
+        photo.longitude >= -180 &&
+        photo.longitude <= 180
+    );
+};
+
 const openTerrainMapUrl = (
     latitude: number = SUMMIT.latitude,
     longitude: number = SUMMIT.longitude,
@@ -34,7 +68,7 @@ const MAP_STYLE_LABELS: Record<MapStyle, string> = {
     street: 'STREET',
 };
 
-const mapHtml = `<!DOCTYPE html>
+const mapHtmlTemplate = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -43,8 +77,9 @@ const mapHtml = `<!DOCTYPE html>
   <style>
     html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #dce5d2; }
     .maplibregl-ctrl-logo { margin: 0 0 8px 8px !important; }
-    .peak-marker { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid #fff; border-radius: 50%; background: #19f000; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
+    .peak-marker { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid #0ed607; border-radius: 50%; background: #19f000; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
     .user-marker { box-sizing: border-box; width: 16px; height: 16px; border: 3px solid #fff; border-radius: 50%; background: #2786ff; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+    .photo-marker { box-sizing: border-box; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 50%; background: #e97124; color: #fff; font: 700 16px -apple-system, BlinkMacSystemFont, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
     .maplibregl-popup-content { padding: 10px 12px; border-radius: 10px; font: 600 12px -apple-system, BlinkMacSystemFont, sans-serif; }
     .maplibregl-popup-close-button { padding: 4px 7px; }
   </style>
@@ -54,16 +89,19 @@ const mapHtml = `<!DOCTYPE html>
   <script type="module">
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.16.0/dist/maplibre-gl.mjs';
     const peak = [125.5493518, 7.5885859];
+    const initialCenter = __MAP_CENTER__;
+    const initialZoom = __MAP_ZOOM__;
     let terrainEnabled = true;
     let mapStyle = 'satellite';
     let userMarker;
+    let photoMarkers = [];
     const send = (message) => {
       if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
     };
     const map = new maplibregl.Map({
       container: 'map',
-      center: peak,
-      zoom: 12,
+      center: initialCenter,
+      zoom: initialZoom,
       pitch: 62,
       bearing: 24,
       maxPitch: 80,
@@ -73,12 +111,7 @@ const mapHtml = `<!DOCTYPE html>
       style: {
         version: 8,
         sources: {
-          satellite: {
-            type: 'raster',
-            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-            tileSize: 256,
-            attribution: 'Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community'
-          },
+          satellite: ${JSON.stringify(SATELLITE_SOURCE)},
           topographic: {
             type: 'raster',
             tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
@@ -102,7 +135,12 @@ const mapHtml = `<!DOCTYPE html>
           }
         },
         layers: [
-          { id: 'satellite-layer', type: 'raster', source: 'satellite' },
+          {
+            id: 'satellite-layer',
+            type: 'raster',
+            source: 'satellite',
+            layout: { visibility: mapStyle === 'satellite' ? 'visible' : 'none' }
+          },
           { id: 'topographic-layer', type: 'raster', source: 'topographic', layout: { visibility: 'none' } },
           { id: 'street-layer', type: 'raster', source: 'street', layout: { visibility: 'none' } },
           {
@@ -130,9 +168,9 @@ const mapHtml = `<!DOCTYPE html>
     });
     window.setMapStyle = (style) => {
       mapStyle = style;
-      ['satellite', 'topographic', 'street'].forEach((name) => {
-        map.setLayoutProperty(name + '-layer', 'visibility', name === mapStyle ? 'visible' : 'none');
-      });
+      map.setLayoutProperty('satellite-layer', 'visibility', mapStyle === 'satellite' ? 'visible' : 'none');
+      map.setLayoutProperty('topographic-layer', 'visibility', mapStyle === 'topographic' ? 'visible' : 'none');
+      map.setLayoutProperty('street-layer', 'visibility', mapStyle === 'street' ? 'visible' : 'none');
     };
     window.setTerrainMode = (enabled) => {
       terrainEnabled = Boolean(enabled);
@@ -149,24 +187,116 @@ const mapHtml = `<!DOCTYPE html>
       userMarker = new maplibregl.Marker({ element, anchor: 'center' }).setLngLat(point).addTo(map);
       map.flyTo({ center: point, zoom: 14, pitch: terrainEnabled ? 62 : 0 });
     };
+    window.setPhotoPins = (pins) => {
+      photoMarkers.forEach((marker) => marker.remove());
+      photoMarkers = pins.map((pin, index) => {
+        const element = document.createElement('div');
+        element.className = 'photo-marker';
+        element.textContent = '▣';
+        element.setAttribute('role', 'button');
+        element.setAttribute('aria-label', 'Open trail photo ' + (index + 1));
+        element.addEventListener('click', () => send({ type: 'photo-selected', photoId: pin.id }));
+        return new maplibregl.Marker({ element, anchor: 'center' })
+          .setLngLat([pin.longitude, pin.latitude])
+          .setPopup(new maplibregl.Popup({ offset: 16 }).setText('Trail photo ' + (index + 1)))
+          .addTo(map);
+      });
+    };
   </script>
 </body>
 </html>`;
 
 type MapMessage = {
-    type: 'ready' | 'map-error';
+    type: 'ready' | 'map-error' | 'photo-selected';
+    photoId?: number;
 };
 
 const MapPage = () => {
     const { colors } = useTheme();
+    const {
+        latitude: latitudeParam,
+        longitude: longitudeParam,
+        place: placeParam,
+        photos: photosParam,
+    } = useLocalSearchParams<{
+        latitude?: string;
+        longitude?: string;
+        place?: string;
+        photos?: string;
+    }>();
+    const photoPins = useMemo(() => {
+        if (!photosParam) {
+            return [];
+        }
+
+        try {
+            const parsed: unknown = JSON.parse(photosParam);
+            return Array.isArray(parsed)
+                ? parsed.filter(isHikePhotoPin).slice(0, 100)
+                : [];
+        } catch {
+            return [];
+        }
+    }, [photosParam]);
+    const hikeLocation = useMemo(() => {
+        const latitude = Number(latitudeParam);
+        const longitude = Number(longitudeParam);
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude) ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude < -180 ||
+            longitude > 180
+        ) {
+            return null;
+        }
+
+        return { latitude, longitude };
+    }, [latitudeParam, longitudeParam]);
+    const placeName = placeParam || (hikeLocation ? 'Your current location' : 'Mount Megatong');
+    const mapHtml = useMemo(
+        () =>
+            mapHtmlTemplate
+                .replace(
+                    '__MAP_CENTER__',
+                    JSON.stringify(
+                        hikeLocation
+                            ? [hikeLocation.longitude, hikeLocation.latitude]
+                            : [SUMMIT.longitude, SUMMIT.latitude],
+                    ),
+                )
+                .replace('__MAP_ZOOM__', hikeLocation ? '14' : '12'),
+        [hikeLocation],
+    );
     const mapRef = useRef<WebView<WebViewProps>>(null);
     const [mapReady, setMapReady] = useState(false);
     const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
     const [terrainEnabled, setTerrainEnabled] = useState(true);
     const [userLocation, setUserLocation] = useState<Location.LocationObjectCoords | null>(null);
+    const [selectedPhoto, setSelectedPhoto] = useState<HikePhotoPin | null>(null);
     const [mapStatus, setMapStatus] = useState(
-        Platform.OS === 'web' ? 'Open the summit map in your browser' : 'Loading satellite terrain…',
+        hikeLocation
+            ? Platform.OS === 'web'
+                ? 'Your current hike location is ready to open'
+                : 'Loading your current GPS location…'
+            : Platform.OS === 'web'
+                ? 'Open the summit map in your browser'
+                : MAPTILER_API_KEY
+                    ? 'Loading MapTiler satellite imagery…'
+                    : 'MapTiler key missing; showing Esri satellite imagery…',
     );
+
+    useEffect(() => {
+        if (Platform.OS === 'web' && hikeLocation) {
+            setMapStatus('Your current hike location is ready to open');
+        } else if (Platform.OS !== 'web' && mapReady && hikeLocation) {
+            mapRef.current?.injectJavaScript(
+                `window.showUserLocation(${hikeLocation.latitude}, ${hikeLocation.longitude}); true;`,
+            );
+            setMapStatus(`Showing your GPS location${placeParam ? ` near ${placeParam}` : ''}`);
+        }
+    }, [hikeLocation, mapReady, placeParam]);
 
     useEffect(() => {
         if (Platform.OS !== 'web' && mapReady && userLocation) {
@@ -188,6 +318,19 @@ const MapPage = () => {
         }
     }, [mapReady, mapStyle]);
 
+    useEffect(() => {
+        if (Platform.OS !== 'web' && mapReady) {
+            const markers = photoPins.map(({ id, latitude, longitude }) => ({
+                id,
+                latitude,
+                longitude,
+            }));
+            mapRef.current?.injectJavaScript(
+                `window.setPhotoPins(${JSON.stringify(markers)}); true;`,
+            );
+        }
+    }, [mapReady, photoPins]);
+
     const handleMapMessage = (event: WebViewMessageEvent) => {
         let message: MapMessage;
         try {
@@ -199,9 +342,15 @@ const MapPage = () => {
 
         if (message.type === 'ready') {
             setMapReady(true);
-            setMapStatus('Satellite map with 3D terrain ready');
+            setMapStatus(
+                MAPTILER_API_KEY
+                    ? 'MapTiler satellite imagery ready'
+                    : 'Esri satellite imagery ready. Add a MapTiler key to use MapTiler.',
+            );
         } else if (message.type === 'map-error') {
             setMapStatus('Some map tiles could not load. Check your connection.');
+        } else if (message.type === 'photo-selected' && Number.isInteger(message.photoId)) {
+            setSelectedPhoto(photoPins.find((photo) => photo.id === message.photoId) ?? null);
         }
     };
 
@@ -250,8 +399,19 @@ const MapPage = () => {
     };
 
     const handleCenter = () => {
-        mapRef.current?.injectJavaScript('window.centerDestination(); true;');
-        setUserLocation(null);
+        const location = userLocation ?? hikeLocation;
+        if (Platform.OS === 'web' && location) {
+            void openMap(location.latitude, location.longitude);
+            return;
+        }
+
+        if (location) {
+            mapRef.current?.injectJavaScript(
+                `window.showUserLocation(${location.latitude}, ${location.longitude}); true;`,
+            );
+        } else {
+            mapRef.current?.injectJavaScript('window.centerDestination(); true;');
+        }
     };
 
     const cycleMapStyle = () => {
@@ -264,9 +424,11 @@ const MapPage = () => {
             <View style={[styles.page, { backgroundColor: colors.background }]}>
                 <View style={[styles.header, { borderBottomColor: colors.border }]}>
                     <Pressable
-                        accessibilityLabel="Back to home"
+                        accessibilityLabel={hikeLocation ? 'Back to hike' : 'Back to home'}
                         accessibilityRole="button"
-                        onPress={() => router.replace('/homepage')}
+                        onPress={() =>
+                            hikeLocation ? router.back() : router.replace('/homepage')
+                        }
                         style={[
                             styles.backButton,
                             { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
@@ -276,10 +438,19 @@ const MapPage = () => {
                     </Pressable>
                     <View style={styles.headerCopy}>
                         <Text style={[styles.headerTitle, { color: colors.foreground }]}>TRAIL MAP</Text>
-                        <Text style={[styles.headerSubtitle, { color: colors.muted }]}>MOUNT MEGATONG</Text>
+                        <Text
+                            numberOfLines={1}
+                            style={[styles.headerSubtitle, { color: colors.muted }]}
+                        >
+                            {placeName.toUpperCase()}
+                        </Text>
                     </View>
                     <Pressable
-                        accessibilityLabel="Center map on Mount Megatong"
+                        accessibilityLabel={
+                            userLocation || hikeLocation
+                                ? 'Center map on your current location'
+                                : 'Center map on Mount Megatong'
+                        }
                         accessibilityRole="button"
                         onPress={handleCenter}
                         style={[
@@ -293,34 +464,69 @@ const MapPage = () => {
 
                 <View style={styles.mapArea}>
                     {Platform.OS === 'web' ? (
-                        <ImageBackground
-                            accessibilityLabel="Mountain landscape"
-                            imageStyle={styles.webMapImage}
-                            resizeMode="cover"
-                            source={require('../../assets/images/Starting_page2.jpg')}
-                            style={styles.webMapFallback}
-                        >
+                        hikeLocation ? (
+                            <View
+                                style={[
+                                    styles.webMapFallback,
+                                    { backgroundColor: colors.elevatedSurface },
+                                ]}
+                            >
+                                <View style={styles.webMapOverlay}>
+                                    <View style={styles.webPin}>
+                                        <Text style={styles.webPinText}>⌖</Text>
+                                    </View>
+                                    <Text style={styles.webMapTitle}>{placeName}</Text>
+                                    <Text style={styles.webMapText}>
+                                        Your GPS position from the hike page. Open it on a topographic map to see the surrounding area.
+                                    </Text>
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        onPress={() =>
+                                            openMap(hikeLocation.latitude, hikeLocation.longitude)
+                                        }
+                                        style={styles.webMapButton}
+                                    >
+                                        <Text style={styles.webMapButtonText}>OPEN CURRENT LOCATION ↗</Text>
+                                    </Pressable>
+                                </View>
+                            </View>
+                        ) : (
+                            <ImageBackground
+                                accessibilityLabel="Mountain landscape"
+                                imageStyle={styles.webMapImage}
+                                resizeMode="cover"
+                                source={require('../../assets/images/Starting_page2.jpg')}
+                                style={styles.webMapFallback}
+                            >
                             <View style={styles.webMapOverlay}>
                                 <View style={styles.webPin}>
                                     <Text style={styles.webPinText}>⌖</Text>
                                 </View>
-                                <Text style={styles.webMapTitle}>Mount Megatong</Text>
+                                <Text style={styles.webMapTitle}>{placeName}</Text>
                                 <Text style={styles.webMapText}>
-                                    Open the summit on a topographic map. Satellite and 3D are available in the mobile app.
+                                    {hikeLocation
+                                        ? 'Your hike GPS location is ready to open on a topographic map.'
+                                        : 'Open the summit on a topographic map. Satellite and 3D are available in the mobile app.'}
                                 </Text>
                                 <Pressable
                                     accessibilityRole="button"
-                                    onPress={() => openMap()}
+                                    onPress={() =>
+                                        openMap(
+                                            (userLocation ?? hikeLocation)?.latitude,
+                                            (userLocation ?? hikeLocation)?.longitude,
+                                        )
+                                    }
                                     style={styles.webMapButton}
                                 >
                                     <Text style={styles.webMapButtonText}>OPEN TOPOGRAPHIC MAP ↗</Text>
                                 </Pressable>
                             </View>
-                        </ImageBackground>
+                            </ImageBackground>
+                        )
                     ) : (
                         <WebView<WebViewProps>
                             ref={mapRef}
-                            accessibilityLabel="Interactive 3D satellite map of Mount Megatong"
+                            accessibilityLabel={`Interactive 3D map centered on ${placeName}`}
                             allowFileAccess={false}
                             domStorageEnabled
                             javaScriptEnabled
@@ -336,31 +542,46 @@ const MapPage = () => {
                         <>
                             <View style={styles.mapLocationLabel}>
                                 <View style={styles.labelDot} />
-                                <Text style={styles.mapLocationText}>TALAINGOD · DAVAO DEL NORTE</Text>
+                                <Text numberOfLines={1} style={styles.mapLocationText}>
+                                    {placeName.toUpperCase()}
+                                </Text>
                             </View>
                             <View style={styles.mapControls}>
                                 <Pressable
                                     accessibilityLabel={`Change map layer. Current layer: ${mapStyle}`}
                                     accessibilityRole="button"
-                                    accessibilityHint="Cycles between satellite, topographic, and street map layers"
+                                    accessibilityHint={`Cycles between ${MAP_STYLES.map((style) => MAP_STYLE_LABELS[style]).join(', ')} map layers`}
                                     onPress={cycleMapStyle}
-                                    style={[styles.modeButton, styles.layerButton, styles.activeModeButton]}
+                                    style={styles.layerButton}
                                 >
-                                    <Text style={[styles.modeButtonText, styles.activeModeText]}>
+                                    <Text style={styles.layerButtonText}>
                                         {MAP_STYLE_LABELS[mapStyle]}
                                     </Text>
                                 </Pressable>
-                                <Pressable
-                                    accessibilityLabel={terrainEnabled ? 'Switch to flat 2D map' : 'Switch to 3D terrain'}
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected: terrainEnabled }}
-                                    onPress={() => setTerrainEnabled((enabled) => !enabled)}
-                                    style={[styles.modeButton, terrainEnabled && styles.activeModeButton]}
-                                >
-                                    <Text style={[styles.modeButtonText, terrainEnabled && styles.activeModeText]}>
-                                        {terrainEnabled ? '3D' : '2D'}
-                                    </Text>
-                                </Pressable>
+                                <View style={styles.modeSwitch}>
+                                    <Pressable
+                                        accessibilityLabel="Switch to flat 2D map"
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: !terrainEnabled }}
+                                        onPress={() => setTerrainEnabled(false)}
+                                        style={[styles.modeOption, !terrainEnabled && styles.activeModeButton]}
+                                    >
+                                        <Text style={[styles.modeButtonText, !terrainEnabled && styles.activeModeText]}>
+                                            2D
+                                        </Text>
+                                    </Pressable>
+                                    <Pressable
+                                        accessibilityLabel="Switch to 3D terrain"
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: terrainEnabled }}
+                                        onPress={() => setTerrainEnabled(true)}
+                                        style={[styles.modeOption, terrainEnabled && styles.activeModeButton]}
+                                    >
+                                        <Text style={[styles.modeButtonText, terrainEnabled && styles.activeModeText]}>
+                                            3D
+                                        </Text>
+                                    </Pressable>
+                                </View>
                                 <Pressable
                                     accessibilityLabel="Zoom in"
                                     accessibilityRole="button"
@@ -373,7 +594,7 @@ const MapPage = () => {
                                     accessibilityLabel="Zoom out"
                                     accessibilityRole="button"
                                     onPress={() => handleZoom(-1)}
-                                    style={[styles.zoomButton, styles.lastZoomButton]}
+                                    style={styles.zoomButton}
                                 >
                                     <Text style={styles.zoomButtonText}>−</Text>
                                 </Pressable>
@@ -398,8 +619,10 @@ const MapPage = () => {
                             <Text style={[styles.peakIconText, { color: colors.accent }]}>⌃</Text>
                         </View>
                         <View style={styles.cardTitleWrap}>
-                            <Text style={[styles.cardEyebrow, { color: colors.subtle }]}>MAPPED SUMMIT</Text>
-                            <Text style={[styles.cardTitle, { color: colors.foreground }]}>Mount Megatong</Text>
+                            <Text style={[styles.cardEyebrow, { color: colors.subtle }]}>
+                                {hikeLocation ? 'CURRENT HIKE LOCATION' : 'MAPPED SUMMIT'}
+                            </Text>
+                            <Text style={[styles.cardTitle, { color: colors.foreground }]}>{placeName}</Text>
                         </View>
                         <View style={[styles.mapReadyBadge, { backgroundColor: colors.elevatedSurface, borderColor: colors.border }]}>
                             <View style={[styles.readyDot, { backgroundColor: colors.accent }]} />
@@ -410,21 +633,65 @@ const MapPage = () => {
                     </View>
                     <Text style={[styles.cardDescription, { color: colors.secondary }]}>{mapStatus}</Text>
                     <Text style={[styles.routeNotice, { color: colors.muted }]}>
-                        Summit pin from OpenStreetMap · Verified hiking route not available
+                        {hikeLocation
+                            ? photoPins.length > 0
+                                ? 'Blue marker shows your GPS location. Tap an orange photo pin to view its picture.'
+                                : 'Blue marker shows the GPS location sent from your hike session.'
+                            : 'Summit pin from OpenStreetMap · Verified hiking route not available'}
                     </Text>
                     <Text style={[styles.mapAttribution, { color: colors.muted }]}>
-                        Satellite © Esri · Topo © OpenStreetMap/SRTM/OpenTopoMap · Elevation © Mapterhorn
+                        Satellite imagery © {MAPTILER_API_KEY ? 'MapTiler · OpenStreetMap contributors' : 'Esri/Vantor'} · Topo © OpenStreetMap/SRTM/OpenTopoMap · Elevation © Mapterhorn
                     </Text>
                     <Pressable
                         accessibilityRole="button"
-                        onPress={() => openMap()}
+                        onPress={() =>
+                            openMap(
+                                (userLocation ?? hikeLocation)?.latitude,
+                                (userLocation ?? hikeLocation)?.longitude,
+                            )
+                        }
                         style={[styles.openMapButton, { backgroundColor: colors.accent }]}
                     >
-                        <Text style={[styles.openMapButtonText, { color: colors.accentText }]}>OPEN SUMMIT IN OPENTOPOMAP</Text>
+                        <Text style={[styles.openMapButtonText, { color: colors.accentText }]}>
+                            {hikeLocation ? 'OPEN CURRENT LOCATION IN OPENTOPOMAP' : 'OPEN SUMMIT IN OPENTOPOMAP'}
+                        </Text>
                         <Text style={[styles.openMapArrow, { color: colors.accentText }]}>↗</Text>
                     </Pressable>
                 </View>
             </View>
+            <Modal
+                animationType="fade"
+                onRequestClose={() => setSelectedPhoto(null)}
+                transparent
+                visible={selectedPhoto !== null}
+            >
+                <View style={styles.photoModalBackdrop}>
+                    <Pressable
+                        accessibilityLabel="Close trail photo"
+                        accessibilityRole="button"
+                        onPress={() => setSelectedPhoto(null)}
+                        style={styles.photoModalClose}
+                    >
+                        <Text style={styles.photoModalCloseText}>×</Text>
+                    </Pressable>
+                    {selectedPhoto && (
+                        <>
+                            <Image
+                                accessibilityLabel="Photo pinned to this hike"
+                                resizeMode="contain"
+                                source={{ uri: selectedPhoto.uri }}
+                                style={styles.photoModalImage}
+                            />
+                            <Text style={styles.photoModalTitle}>
+                                TRAIL PHOTO {photoPins.findIndex((photo) => photo.id === selectedPhoto.id) + 1}
+                            </Text>
+                            <Text style={styles.photoModalCoordinates}>
+                                {selectedPhoto.latitude.toFixed(5)}, {selectedPhoto.longitude.toFixed(5)}
+                            </Text>
+                        </>
+                    )}
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -536,7 +803,14 @@ const styles = StyleSheet.create({
         top: 13,
         right: 13,
         alignItems: 'center',
-        overflow: 'hidden',
+        gap: 8,
+    },
+    layerButton: {
+        minWidth: 58,
+        height: 34,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 12,
         borderWidth: 1,
         borderColor: '#D5D9D2',
         borderRadius: 11,
@@ -547,20 +821,36 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 2 },
     },
-    modeButton: {
-        width: 68,
-        height: 37,
+    layerButtonText: {
+        color: '#202820',
+        fontSize: 10,
+        fontWeight: '900',
+        letterSpacing: 0.5,
+    },
+    modeSwitch: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        padding: 3,
+        borderWidth: 1,
+        borderColor: '#D5D9D2',
+        borderRadius: 13,
+        backgroundColor: '#FFFFFF',
+        elevation: 3,
+        shadowColor: '#000000',
+        shadowOpacity: 0.18,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+    },
+    modeOption: {
+        width: 42,
+        height: 33,
         alignItems: 'center',
         justifyContent: 'center',
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: '#DADFDA',
-        backgroundColor: '#FFFFFF',
-    },
-    layerButton: {
-        width: 76,
+        borderRadius: 10,
     },
     activeModeButton: {
-        backgroundColor: '#152015',
+        backgroundColor: '#172216',
     },
     modeButtonText: {
         color: '#273027',
@@ -571,20 +861,25 @@ const styles = StyleSheet.create({
         color: '#19F000',
     },
     zoomButton: {
-        width: 42,
-        height: 39,
+        width: 43,
+        height: 43,
         alignItems: 'center',
         justifyContent: 'center',
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: '#E1E4E0',
-    },
-    lastZoomButton: {
-        borderBottomWidth: 0,
+        borderWidth: 1,
+        borderColor: '#D5D9D2',
+        borderRadius: 22,
+        backgroundColor: '#FFFFFF',
+        elevation: 3,
+        shadowColor: '#000000',
+        shadowOpacity: 0.18,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
     },
     zoomButtonText: {
         color: '#182018',
-        fontSize: 22,
-        fontWeight: '500',
+        fontSize: 24,
+        fontWeight: '400',
+        lineHeight: 28,
     },
     locateButton: {
         position: 'absolute',
@@ -715,6 +1010,46 @@ const styles = StyleSheet.create({
         color: '#071006',
         fontSize: 16,
         fontWeight: '800',
+    },
+    photoModalBackdrop: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+        backgroundColor: 'rgba(0,0,0,0.94)',
+    },
+    photoModalClose: {
+        position: 'absolute',
+        top: 48,
+        right: 20,
+        zIndex: 1,
+        width: 42,
+        height: 42,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 21,
+        backgroundColor: '#252B25',
+    },
+    photoModalCloseText: {
+        color: '#FFFFFF',
+        fontSize: 28,
+        lineHeight: 31,
+    },
+    photoModalImage: {
+        width: '100%',
+        height: '72%',
+    },
+    photoModalTitle: {
+        marginTop: 16,
+        color: '#FFFFFF',
+        fontSize: 11,
+        fontWeight: '900',
+        letterSpacing: 1,
+    },
+    photoModalCoordinates: {
+        marginTop: 6,
+        color: '#B5BDB4',
+        fontSize: 10,
     },
     webMapFallback: {
         flex: 1,

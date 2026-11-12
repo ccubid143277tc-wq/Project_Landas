@@ -23,6 +23,20 @@ In the output, you'll find options to open the app in a
 - [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
 - [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
 
+### Map imagery
+
+The map uses MapTiler Satellite when a MapTiler API key is configured. Create or copy a key from the [MapTiler account](https://cloud.maptiler.com/account/keys/) and add it to the root `.env.local` file:
+
+```env
+EXPO_PUBLIC_MAPTILER_KEY=your_maptiler_key
+```
+
+Restart Expo after adding the key. It is included in the client app, so follow [MapTiler's API key security guidance](https://docs.maptiler.com/guides/developer/credentials/api-key/). Without a key, the map continues to use Esri World Imagery. Imagery dates vary by location and are not guaranteed to be current.
+
+### Hiking
+
+The hike screen uses foreground GPS to identify the current place and record route and distance. Before starting, hikers can optionally enter **From** and **To** details; these are trip notes and do not provide turn-by-turn navigation. While tracking, hikers can take photos that are pinned to their current GPS coordinates on the hike map. Route and photo pins stay in the active screen session and are not saved after leaving it. The native app displays the live marker and route on its map; the web preview uses a map placeholder. It checks existing location permission when opened; use **Locate** or **Start Hike** to request permission when needed. On web, place names use the MapTiler key; without it, the page displays GPS coordinates. Tracking pauses when the app is backgrounded.
+
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
 ## Get a fresh project
