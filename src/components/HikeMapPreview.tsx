@@ -14,6 +14,7 @@ type HikeMapLocation = {
 
 type HikePhotoPin = HikeMapLocation & {
     id: number;
+    thumbnail: string;
 };
 
 type HikeMapPreviewProps = {
@@ -39,7 +40,9 @@ const mapHtmlTemplate = `<!DOCTYPE html>
     html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #dce5d2; }
     .maplibregl-ctrl-attrib { font-size: 9px; }
     .hiker-marker { box-sizing: border-box; width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #2786ff; box-shadow: 0 2px 10px rgba(0,0,0,.55); }
-    .photo-marker { box-sizing: border-box; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 50%; background: #e97124; color: #fff; font: 700 15px -apple-system, BlinkMacSystemFont, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+    .photo-marker { box-sizing: border-box; position: relative; width: 42px; height: 50px; display: flex; align-items: flex-start; justify-content: center; }
+    .photo-marker::after { content: ''; position: absolute; z-index: 0; bottom: 0; left: 15px; width: 12px; height: 12px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+    .photo-marker img { box-sizing: border-box; position: relative; z-index: 1; width: 40px; height: 40px; object-fit: cover; border: 2px solid #fff; border-radius: 10px; background: #e97124; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
   </style>
 </head>
 <body>
@@ -137,11 +140,14 @@ const mapHtmlTemplate = `<!DOCTYPE html>
       photoMarkers = pins.map((pin, index) => {
         const element = document.createElement('div');
         element.className = 'photo-marker';
-        element.textContent = '•';
         element.setAttribute('role', 'button');
         element.setAttribute('aria-label', 'Open trail photo ' + (index + 1));
+        const image = document.createElement('img');
+        image.src = pin.thumbnail;
+        image.alt = 'Trail photo ' + (index + 1);
+        element.appendChild(image);
         element.addEventListener('click', () => send({ type: 'photo-selected', photoId: pin.id }));
-        return new maplibregl.Marker({ element, anchor: 'center' })
+        return new maplibregl.Marker({ element, anchor: 'bottom' })
           .setLngLat([pin.longitude, pin.latitude])
           .setPopup(new maplibregl.Popup({ offset: 16 }).setText('Trail photo ' + (index + 1)))
           .addTo(map);
@@ -216,10 +222,11 @@ const HikeMapPreview = ({
             return;
         }
 
-        const markers = photoPins.map(({ id, latitude, longitude }) => ({
+        const markers = photoPins.map(({ id, latitude, longitude, thumbnail }) => ({
             id,
             latitude,
             longitude,
+            thumbnail,
         }));
         mapRef.current?.injectJavaScript(
             `window.setPhotoPins(${JSON.stringify(markers)}); true;`,
@@ -318,7 +325,7 @@ const HikeMapPreview = ({
             <Text style={[styles.mapNote, { color: colors.muted }]}>
                 {Platform.OS === 'web'
                     ? 'Interactive trail and photo pins are available in the mobile app.'
-                    : 'GPS trail appears while recording · orange pins mark your photos.'}
+                    : 'GPS trail appears while recording · photo pins show your snapshots.'}
             </Text>
         </View>
     );

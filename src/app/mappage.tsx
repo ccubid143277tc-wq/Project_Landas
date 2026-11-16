@@ -25,6 +25,7 @@ const SUMMIT = { latitude: 7.5885859, longitude: 125.5493518 } as const;
 type HikePhotoPin = {
     id: number;
     uri: string;
+    thumbnail: string;
     latitude: number;
     longitude: number;
 };
@@ -42,6 +43,9 @@ const isHikePhotoPin = (value: unknown): value is HikePhotoPin => {
         (photo.uri.startsWith('file://') ||
             photo.uri.startsWith('content://') ||
             photo.uri.startsWith('blob:')) &&
+        typeof photo.thumbnail === 'string' &&
+        photo.thumbnail.startsWith('data:image/jpeg;base64,') &&
+        photo.thumbnail.length <= 50000 &&
         typeof photo.latitude === 'number' &&
         Number.isFinite(photo.latitude) &&
         photo.latitude >= -90 &&
@@ -79,7 +83,9 @@ const mapHtmlTemplate = `<!DOCTYPE html>
     .maplibregl-ctrl-logo { margin: 0 0 8px 8px !important; }
     .peak-marker { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid #0ed607; border-radius: 50%; background: #19f000; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
     .user-marker { box-sizing: border-box; width: 16px; height: 16px; border: 3px solid #fff; border-radius: 50%; background: #2786ff; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
-    .photo-marker { box-sizing: border-box; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 50%; background: #e97124; color: #fff; font: 700 16px -apple-system, BlinkMacSystemFont, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+    .photo-marker { box-sizing: border-box; position: relative; width: 42px; height: 50px; display: flex; align-items: flex-start; justify-content: center; }
+    .photo-marker::after { content: ''; position: absolute; z-index: 0; bottom: 0; left: 15px; width: 12px; height: 12px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+    .photo-marker img { box-sizing: border-box; position: relative; z-index: 1; width: 40px; height: 40px; object-fit: cover; border: 2px solid #fff; border-radius: 10px; background: #e97124; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
     .maplibregl-popup-content { padding: 10px 12px; border-radius: 10px; font: 600 12px -apple-system, BlinkMacSystemFont, sans-serif; }
     .maplibregl-popup-close-button { padding: 4px 7px; }
   </style>
@@ -192,13 +198,15 @@ const mapHtmlTemplate = `<!DOCTYPE html>
       photoMarkers = pins.map((pin, index) => {
         const element = document.createElement('div');
         element.className = 'photo-marker';
-        element.textContent = '▣';
         element.setAttribute('role', 'button');
         element.setAttribute('aria-label', 'Open trail photo ' + (index + 1));
+        const image = document.createElement('img');
+        image.src = pin.thumbnail;
+        image.alt = 'Trail photo ' + (index + 1);
+        element.appendChild(image);
         element.addEventListener('click', () => send({ type: 'photo-selected', photoId: pin.id }));
-        return new maplibregl.Marker({ element, anchor: 'center' })
+        return new maplibregl.Marker({ element, anchor: 'bottom' })
           .setLngLat([pin.longitude, pin.latitude])
-          .setPopup(new maplibregl.Popup({ offset: 16 }).setText('Trail photo ' + (index + 1)))
           .addTo(map);
       });
     };
@@ -275,6 +283,7 @@ const MapPage = () => {
     const [terrainEnabled, setTerrainEnabled] = useState(true);
     const [userLocation, setUserLocation] = useState<Location.LocationObjectCoords | null>(null);
     const [selectedPhoto, setSelectedPhoto] = useState<HikePhotoPin | null>(null);
+    const [failedPhotoId, setFailedPhotoId] = useState<number | null>(null);
     const [mapStatus, setMapStatus] = useState(
         hikeLocation
             ? Platform.OS === 'web'
@@ -320,10 +329,11 @@ const MapPage = () => {
 
     useEffect(() => {
         if (Platform.OS !== 'web' && mapReady) {
-            const markers = photoPins.map(({ id, latitude, longitude }) => ({
+            const markers = photoPins.map(({ id, latitude, longitude, thumbnail }) => ({
                 id,
                 latitude,
                 longitude,
+                thumbnail,
             }));
             mapRef.current?.injectJavaScript(
                 `window.setPhotoPins(${JSON.stringify(markers)}); true;`,
@@ -350,7 +360,11 @@ const MapPage = () => {
         } else if (message.type === 'map-error') {
             setMapStatus('Some map tiles could not load. Check your connection.');
         } else if (message.type === 'photo-selected' && Number.isInteger(message.photoId)) {
-            setSelectedPhoto(photoPins.find((photo) => photo.id === message.photoId) ?? null);
+            const photo = photoPins.find((item) => item.id === message.photoId);
+            if (photo) {
+                setFailedPhotoId(null);
+                setSelectedPhoto(photo);
+            }
         }
     };
 
@@ -635,7 +649,7 @@ const MapPage = () => {
                     <Text style={[styles.routeNotice, { color: colors.muted }]}>
                         {hikeLocation
                             ? photoPins.length > 0
-                                ? 'Blue marker shows your GPS location. Tap an orange photo pin to view its picture.'
+                                ? 'Blue marker shows your GPS location. Tap a photo pin to view its picture.'
                                 : 'Blue marker shows the GPS location sent from your hike session.'
                             : 'Summit pin from OpenStreetMap · Verified hiking route not available'}
                     </Text>
@@ -678,8 +692,14 @@ const MapPage = () => {
                         <>
                             <Image
                                 accessibilityLabel="Photo pinned to this hike"
+                                onError={() => setFailedPhotoId(selectedPhoto.id)}
                                 resizeMode="contain"
-                                source={{ uri: selectedPhoto.uri }}
+                                source={{
+                                    uri:
+                                        failedPhotoId === selectedPhoto.id
+                                            ? selectedPhoto.thumbnail
+                                            : selectedPhoto.uri,
+                                }}
                                 style={styles.photoModalImage}
                             />
                             <Text style={styles.photoModalTitle}>

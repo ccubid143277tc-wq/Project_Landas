@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -26,6 +27,7 @@ type HikeRoutePoint = { latitude: number; longitude: number };
 type HikePhotoPin = HikeRoutePoint & {
     id: number;
     uri: string;
+    thumbnail: string;
 };
 type MapTilerGeocodingResponse = {
     features?: Array<{ place_name?: string }>;
@@ -372,12 +374,37 @@ const HikeSessionPage = () => {
                 return;
             }
 
+            const thumbnailContext = ImageManipulator.manipulate(asset.uri, {
+                maxWidth: 72,
+                maxHeight: 72,
+            });
+            let thumbnailDataUri: string;
+            try {
+                const thumbnailImage = await thumbnailContext.renderAsync();
+                try {
+                    const thumbnailResult = await thumbnailImage.saveAsync({
+                        base64: true,
+                        compress: 0.65,
+                        format: SaveFormat.JPEG,
+                    });
+                    if (!thumbnailResult.base64) {
+                        throw new Error('Could not create a map thumbnail for this photo.');
+                    }
+                    thumbnailDataUri = `data:image/jpeg;base64,${thumbnailResult.base64}`;
+                } finally {
+                    thumbnailImage.release();
+                }
+            } finally {
+                thumbnailContext.release();
+            }
+
             photoPinId.current += 1;
             setPhotoPins((pins) => [
                 ...pins,
                 {
                     id: photoPinId.current,
                     uri: asset.uri,
+                    thumbnail: thumbnailDataUri,
                     latitude: currentPosition.coords.latitude,
                     longitude: currentPosition.coords.longitude,
                 },
