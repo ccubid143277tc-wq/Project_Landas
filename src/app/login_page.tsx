@@ -1,6 +1,6 @@
 import { Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
     Image,
@@ -88,8 +88,19 @@ const FormField = ({
 };
 
 const LoginPage = () => {
+    const { mode } = useLocalSearchParams<{ mode?: string }>();
+
+    return (
+        <LoginPageContent
+            initialIsSignUp={mode === 'signup'}
+            key={mode ?? 'login'}
+        />
+    );
+};
+
+const LoginPageContent = ({ initialIsSignUp }: { initialIsSignUp: boolean }) => {
     const [fontsLoaded] = useFonts({ Poppins_700Bold });
-    const [isSignUp, setIsSignUp] = useState(false);
+    const [isSignUp, setIsSignUp] = useState(initialIsSignUp);
     const { height } = useWindowDimensions();
 
     if (!fontsLoaded) {
@@ -120,7 +131,7 @@ const LoginPage = () => {
                             <Pressable
                                 accessibilityLabel="Go back"
                                 accessibilityRole="button"
-                                onPress={() => router.push('/starting_page3')}
+                                onPress={() => router.back()}
                                 style={styles.backButton}
                             >
                                 <Image
