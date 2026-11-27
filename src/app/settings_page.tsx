@@ -44,7 +44,7 @@ const SettingsRow = ({
             style={({ pressed }) => [styles.settingsRow, pressed && styles.rowPressed, disabled && styles.rowDisabled]}
         >
             <View style={[styles.rowIconWrap, { backgroundColor: colors.accentSoft }]}>
-                <Image source={icon} style={[styles.rowIcon, { tintColor: colors.accent }]} />
+                <Image source={icon} style={[styles.rowIcon, { tintColor: '#FFFFFF' }]} />
             </View>
             <View style={styles.rowCopy}>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>{label}</Text>
@@ -75,7 +75,7 @@ const SettingsRow = ({
                 <Image
                     accessibilityElementsHidden
                     source={require('../../assets/images/tabIcons/icons8-arrow-50.png')}
-                    style={[styles.chevronIcon, { tintColor: colors.muted }]}
+                    style={[styles.chevronIcon, { tintColor: '#FFFFFF' }]}
                 />
             )}
         </Pressable>
@@ -98,7 +98,7 @@ const SettingsPage = () => {
                         { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
                     ]}
                 >
-                    <Text style={[styles.backArrow, { color: colors.foreground }]}>‹</Text>
+                    <Text style={[styles.backArrow, { color: '#FFFFFF' }]}>‹</Text>
                 </Pressable>
                 <View style={styles.headerCopy}>
                     <Text style={[styles.headerTitle, { color: colors.foreground }]}>SETTINGS</Text>
@@ -112,10 +112,10 @@ const SettingsPage = () => {
                 showsVerticalScrollIndicator={false}
             >
                 <View style={styles.intro}>
-                    <Text style={[styles.eyebrow, { color: colors.accent }]}>YOUR APP, YOUR WAY</Text>
-                    <Text style={[styles.title, { color: colors.foreground }]}>Settings</Text>
+                    <Text style={[styles.eyebrow, { color: colors.accent }]}>YOUR MOUNTAIN COMPANION</Text>
+                    <Text style={[styles.title, { color: colors.foreground }]}>Make it yours.</Text>
                     <Text style={[styles.subtitle, { color: colors.secondary }]}>
-                        Manage your account and hiking preferences.
+                        Set up Landas for the way you like to explore.
                     </Text>
                 </View>
 
@@ -132,18 +132,18 @@ const SettingsPage = () => {
                     <View style={[styles.profileAvatar, { backgroundColor: colors.accentSoft }]}>
                         <Image
                             source={require('../../assets/images/tabIcons/icons8-user-96.png')}
-                            style={[styles.profileIcon, { tintColor: colors.accent }]}
+                            style={[styles.profileIcon, { tintColor: '#FFFFFF' }]}
                         />
                     </View>
                     <View style={styles.profileCopy}>
-                        <Text style={[styles.profileEyebrow, { color: colors.accent }]}>LANDAS HIKER</Text>
-                        <Text style={[styles.profileTitle, { color: colors.foreground }]}>Your profile</Text>
-                        <Text style={[styles.profileDescription, { color: colors.muted }]}>Edit your personal details</Text>
+                        <Text style={[styles.profileEyebrow, { color: colors.accent }]}>YOUR ACCOUNT</Text>
+                        <Text style={[styles.profileTitle, { color: colors.foreground }]}>Profile details</Text>
+                        <Text style={[styles.profileDescription, { color: colors.muted }]}>Name and email address</Text>
                     </View>
                     <Image
                         accessibilityElementsHidden
                         source={require('../../assets/images/tabIcons/icons8-arrow-50.png')}
-                        style={[styles.chevronIcon, { tintColor: colors.muted }]}
+                        style={[styles.chevronIcon, { tintColor: '#FFFFFF' }]}
                     />
                 </Pressable>
 
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#080A08',
     },
     header: {
-        height: 57,
+        height: 62,
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 17,
@@ -274,13 +274,13 @@ const styles = StyleSheet.create({
         borderBottomColor: '#252B25',
     },
     backButton: {
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: 14,
         backgroundColor: '#131713',
     },
     backArrow: {
@@ -295,9 +295,9 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         color: '#F3F4F2',
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: '800',
-        letterSpacing: 1.5,
+        letterSpacing: 1.8,
     },
     headerSubtitle: {
         marginTop: 2,
@@ -311,46 +311,47 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingHorizontal: 20,
-        paddingBottom: 30,
+        paddingBottom: 38,
     },
     intro: {
-        marginTop: 25,
-        marginBottom: 20,
+        marginTop: 29,
+        marginBottom: 23,
     },
     eyebrow: {
         color: '#19F000',
         fontSize: 9,
         fontWeight: '800',
-        letterSpacing: 1.6,
+        letterSpacing: 1.7,
     },
     title: {
-        marginTop: 6,
+        marginTop: 8,
         color: '#FFFFFF',
-        fontSize: 30,
-        fontWeight: '800',
-        letterSpacing: -0.5,
+        fontSize: 32,
+        fontWeight: '900',
+        letterSpacing: -0.9,
     },
     subtitle: {
-        marginTop: 5,
+        marginTop: 7,
         color: '#A0A49F',
         fontSize: 12,
+        lineHeight: 18,
     },
     profileCard: {
-        minHeight: 82,
+        minHeight: 94,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 14,
+        paddingHorizontal: 16,
         borderWidth: 1,
         borderColor: '#2A3428',
-        borderRadius: 16,
+        borderRadius: 20,
         backgroundColor: '#121812',
     },
     profileAvatar: {
-        width: 46,
-        height: 46,
+        width: 50,
+        height: 50,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 14,
+        borderRadius: 16,
         backgroundColor: '#1C2A19',
     },
     profileIcon: {
@@ -360,7 +361,8 @@ const styles = StyleSheet.create({
     },
     profileCopy: {
         flex: 1,
-        marginLeft: 12,
+        marginLeft: 14,
+        marginRight: 8,
     },
     profileEyebrow: {
         color: '#19F000',
@@ -369,38 +371,39 @@ const styles = StyleSheet.create({
         letterSpacing: 1.2,
     },
     profileTitle: {
-        marginTop: 3,
+        marginTop: 4,
         color: '#FFFFFF',
-        fontSize: 14,
-        fontWeight: '700',
+        fontSize: 15,
+        fontWeight: '800',
     },
     profileDescription: {
         marginTop: 2,
         color: '#888F86',
         fontSize: 10,
+        lineHeight: 15,
     },
     section: {
-        marginTop: 23,
+        marginTop: 27,
     },
     sectionTitle: {
-        marginBottom: 9,
+        marginBottom: 11,
         color: '#7D847C',
         fontSize: 9,
         fontWeight: '800',
-        letterSpacing: 1.4,
+        letterSpacing: 1.5,
     },
     sectionCard: {
-        paddingHorizontal: 12,
+        paddingHorizontal: 14,
         borderWidth: 1,
         borderColor: '#252D25',
-        borderRadius: 16,
+        borderRadius: 20,
         backgroundColor: '#101310',
     },
     settingsRow: {
-        minHeight: 69,
+        minHeight: 78,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 10,
+        paddingVertical: 12,
     },
     rowPressed: {
         opacity: 0.72,
@@ -409,40 +412,40 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     rowIconWrap: {
-        width: 37,
-        height: 37,
+        width: 42,
+        height: 42,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 11,
+        borderRadius: 14,
         backgroundColor: '#192119',
     },
     rowIcon: {
-        width: 21,
-        height: 21,
+        width: 22,
+        height: 22,
         resizeMode: 'contain',
         tintColor: '#19F000',
     },
     rowCopy: {
         flex: 1,
-        marginLeft: 11,
-        marginRight: 8,
+        marginLeft: 13,
+        marginRight: 10,
     },
     rowTitle: {
         color: '#F4F5F3',
-        fontSize: 11,
-        fontWeight: '700',
+        fontSize: 12,
+        fontWeight: '800',
     },
     rowDescription: {
         marginTop: 3,
         color: '#818880',
-        fontSize: 9,
-        lineHeight: 13,
+        fontSize: 10,
+        lineHeight: 15,
     },
     rowValue: {
         color: '#7D847C',
-        fontSize: 7,
+        fontSize: 8,
         fontWeight: '800',
-        letterSpacing: 0.5,
+        letterSpacing: 0.55,
     },
     chevronIcon: {
         width: 16,
@@ -451,29 +454,29 @@ const styles = StyleSheet.create({
         tintColor: '#747D72',
     },
     switchTrack: {
-        width: 43,
-        height: 25,
+        width: 46,
+        height: 27,
         justifyContent: 'center',
         paddingHorizontal: 3,
         borderWidth: 1,
         borderRadius: 13,
     },
     switchThumb: {
-        width: 17,
-        height: 17,
-        borderRadius: 9,
+        width: 19,
+        height: 19,
+        borderRadius: 10,
     },
     switchThumbOn: {
         alignSelf: 'flex-end',
     },
     rowDivider: {
         height: StyleSheet.hairlineWidth,
-        marginLeft: 48,
+        marginLeft: 55,
         backgroundColor: '#293029',
     },
     footer: {
         alignItems: 'center',
-        marginTop: 30,
+        marginTop: 34,
     },
     footerMark: {
         flexDirection: 'row',

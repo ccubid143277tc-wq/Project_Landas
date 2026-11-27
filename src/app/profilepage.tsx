@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
     Alert,
+    Image,
     ImageBackground,
     KeyboardAvoidingView,
     Platform,
@@ -75,31 +76,38 @@ const ProfilePage = () => {
                         showsVerticalScrollIndicator={false}
                     >
                         <ImageBackground
-                            accessibilityLabel="Mountain landscape"
+                            accessibilityLabel="Hiker on a mountain trail"
                             imageStyle={styles.coverImage}
                             resizeMode="cover"
-                            source={require('../../assets/images/Starting_page4.jpg')}
+                            source={require('../../assets/images/fpasspic.png')}
                             style={styles.cover}
                         >
                             <LinearGradient
-                                colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0.78)']}
+                                colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.16)', 'rgba(0,0,0,0.82)']}
+                                locations={[0, 0.4, 1]}
                                 style={styles.coverGradient}
                             />
                             <View style={styles.coverTag}>
-                                <View style={styles.coverDot} />
+                                <View style={[styles.coverDot, { backgroundColor: colors.accent }]} />
                                 <Text style={styles.coverTagText}>LANDAS HIKER</Text>
                             </View>
-                        </ImageBackground>
-
-                        <View style={styles.identity}>
-                            <View style={styles.avatar}>
-                                <Text style={styles.avatarInitial}>
-                                    {(name.trim()[0] || 'T').toUpperCase()}
-                                </Text>
+                            <View style={styles.identity}>
+                                <View
+                                    style={[
+                                        styles.avatar,
+                                        { backgroundColor: colors.accentSoft, borderColor: colors.background },
+                                    ]}
+                                >
+                                    <Text style={[styles.avatarInitial, { color: colors.accent }]}>
+                                        {(name.trim()[0] || 'T').toUpperCase()}
+                                    </Text>
+                                </View>
+                                <View style={styles.identityCopy}>
+                                    <Text numberOfLines={1} style={styles.identityName}>{name}</Text>
+                                    <Text style={styles.identityCaption}>YOUR ADVENTURE STARTS HERE</Text>
+                                </View>
                             </View>
-                            <Text style={[styles.identityName, { color: colors.foreground }]}>{name}</Text>
-                            <Text style={[styles.identityCaption, { color: colors.muted }]}>YOUR ADVENTURE STARTS HERE</Text>
-                        </View>
+                        </ImageBackground>
 
                         <View style={styles.sectionHeading}>
                             <View>
@@ -203,10 +211,10 @@ const ProfilePage = () => {
 
                         <View style={[styles.destinationCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             <ImageBackground
-                                accessibilityLabel="Mountain destination"
+                                accessibilityLabel="Mountain landscape above the clouds"
                                 imageStyle={styles.destinationImage}
                                 resizeMode="cover"
-                                source={require('../../assets/images/fpasspic.png')}
+                                source={require('../../assets/images/Starting_page2.jpg')}
                                 style={styles.destinationBackground}
                             >
                                 <LinearGradient
@@ -219,11 +227,12 @@ const ProfilePage = () => {
                                 </View>
                             </ImageBackground>
                             <Pressable
+                                accessibilityLabel="Return to the Mount Megatong home page"
                                 accessibilityRole="button"
                                 onPress={() => router.replace('/homepage')}
                                 style={[styles.destinationLink, { backgroundColor: colors.surface }]}
                             >
-                                <Text style={[styles.destinationLinkText, { color: colors.secondary }]}>BACK TO YOUR DESTINATION</Text>
+                                <Text style={[styles.destinationLinkText, { color: colors.secondary }]}>BACK TO HOME</Text>
                                 <Text style={[styles.destinationArrow, { color: colors.accent }]}>→</Text>
                             </Pressable>
                         </View>
@@ -236,18 +245,31 @@ const ProfilePage = () => {
                         </View>
                     </ScrollView>
 
-                    <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+                    <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <Pressable
+                            accessibilityLabel="Go to home"
                             accessibilityRole="button"
                             onPress={() => router.replace('/homepage')}
-                            style={styles.homeButton}
+                            style={styles.bottomNavButton}
                         >
-                            <Text style={[styles.homeIcon, { color: colors.subtle }]}>⌂</Text>
-                            <Text style={[styles.homeLabel, { color: colors.subtle }]}>HOME</Text>
+                            <View style={styles.bottomNavIconWrap}>
+                                <Image
+                                    source={require('../../assets/images/tabIcons/icons8-home-24.png')}
+                                    style={[styles.bottomNavIcon, { tintColor: colors.subtle }]}
+                                />
+                            </View>
+                            <Text style={[styles.bottomNavLabel, { color: colors.subtle }]}>HOME</Text>
                         </Pressable>
-                        <View style={styles.profileTab}>
-                            <Text style={[styles.selectedProfileIcon, { color: colors.accent }]}>♙</Text>
-                            <Text style={[styles.selectedProfileLabel, { color: colors.accent }]}>PROFILE</Text>
+                        <View style={[styles.bottomNavButton, styles.selectedBottomNavButton, { backgroundColor: colors.accentSoft }]}>
+                            <View style={styles.bottomNavIconWrap}>
+                                <Image
+                                    source={require('../../assets/images/tabIcons/icons8-user-96.png')}
+                                    style={[styles.bottomNavIcon, { tintColor: colors.accent }]}
+                                />
+                            </View>
+                            <Text style={[styles.bottomNavLabel, styles.selectedBottomNavLabel, { color: colors.accent }]}>
+                                PROFILE
+                            </Text>
                         </View>
                     </View>
                 </View>
@@ -297,9 +319,9 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         color: '#F3F4F2',
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '800',
-        letterSpacing: 2,
+        letterSpacing: 1.5,
     },
     headerSpacer: {
         width: 36,
@@ -308,19 +330,19 @@ const styles = StyleSheet.create({
         paddingBottom: 24,
     },
     cover: {
-        height: 178,
+        height: 220,
         marginHorizontal: 16,
         marginTop: 14,
         overflow: 'hidden',
-        borderRadius: 18,
+        borderRadius: 24,
         backgroundColor: '#171C17',
     },
     coverImage: {
-        borderRadius: 18,
+        borderRadius: 24,
     },
     coverGradient: {
         ...StyleSheet.absoluteFill,
-        borderRadius: 18,
+        borderRadius: 24,
     },
     coverTag: {
         position: 'absolute',
@@ -347,44 +369,49 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     identity: {
+        position: 'absolute',
+        right: 17,
+        bottom: 17,
+        left: 17,
+        flexDirection: 'row',
         alignItems: 'center',
-        marginTop: -43,
+        gap: 12,
     },
     avatar: {
-        width: 82,
-        height: 82,
+        width: 66,
+        height: 66,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 4,
-        borderColor: '#080A08',
-        borderRadius: 42,
-        backgroundColor: '#1A2618',
+        borderWidth: 3,
+        borderRadius: 33,
     },
     avatarInitial: {
-        color: '#19F000',
-        fontSize: 30,
+        fontSize: 25,
         fontWeight: '800',
     },
+    identityCopy: {
+        flex: 1,
+        minWidth: 0,
+    },
     identityName: {
-        marginTop: 8,
         color: '#FFFFFF',
-        fontSize: 21,
+        fontSize: 22,
         fontWeight: '800',
     },
     identityCaption: {
-        marginTop: 3,
-        color: '#878E86',
+        marginTop: 4,
+        color: 'rgba(255,255,255,0.78)',
         fontSize: 8,
         fontWeight: '700',
-        letterSpacing: 1.6,
+        letterSpacing: 1.15,
     },
     sectionHeading: {
         flexDirection: 'row',
         alignItems: 'flex-end',
         justifyContent: 'space-between',
         paddingHorizontal: 22,
-        marginTop: 23,
-        marginBottom: 11,
+        marginTop: 25,
+        marginBottom: 12,
     },
     sectionEyebrow: {
         color: '#7D847C',
@@ -415,25 +442,25 @@ const styles = StyleSheet.create({
     },
     detailsCard: {
         marginHorizontal: 16,
-        paddingHorizontal: 14,
+        paddingHorizontal: 15,
         borderWidth: 1,
         borderColor: '#252B25',
-        borderRadius: 15,
+        borderRadius: 18,
         backgroundColor: '#111411',
     },
     detailRow: {
-        minHeight: 67,
+        minHeight: 72,
         flexDirection: 'row',
         alignItems: 'center',
         paddingVertical: 10,
     },
     detailIconWrap: {
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
-        borderRadius: 11,
+        borderRadius: 13,
         backgroundColor: '#1A2618',
     },
     detailIcon: {
@@ -452,7 +479,7 @@ const styles = StyleSheet.create({
     detailValue: {
         marginTop: 4,
         color: '#F2F4F1',
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: '600',
     },
     mutedValue: {
@@ -460,11 +487,13 @@ const styles = StyleSheet.create({
         fontWeight: '400',
     },
     detailInput: {
-        minHeight: 30,
-        marginTop: 1,
-        paddingVertical: 4,
+        minHeight: 38,
+        marginTop: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
         color: '#FFFFFF',
         fontSize: 12,
+        borderRadius: 9,
     },
     rowDivider: {
         height: StyleSheet.hairlineWidth,
@@ -516,16 +545,16 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: '#272D27',
-        borderRadius: 15,
+        borderRadius: 19,
         backgroundColor: '#111411',
     },
     destinationBackground: {
-        height: 145,
+        height: 170,
         justifyContent: 'flex-end',
     },
     destinationImage: {
-        borderTopLeftRadius: 15,
-        borderTopRightRadius: 15,
+        borderTopLeftRadius: 19,
+        borderTopRightRadius: 19,
     },
     destinationGradient: {
         ...StyleSheet.absoluteFill,
@@ -547,11 +576,11 @@ const styles = StyleSheet.create({
         fontWeight: '800',
     },
     destinationLink: {
-        height: 43,
+        height: 50,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 14,
+        paddingHorizontal: 16,
     },
     destinationLinkText: {
         color: '#C8CDC6',
@@ -569,11 +598,11 @@ const styles = StyleSheet.create({
         gap: 9,
         marginHorizontal: 16,
         marginTop: 14,
-        paddingHorizontal: 12,
-        paddingVertical: 11,
+        paddingHorizontal: 14,
+        paddingVertical: 13,
         borderWidth: 1,
         borderColor: '#30372F',
-        borderRadius: 11,
+        borderRadius: 14,
         backgroundColor: '#121612',
     },
     noteIcon: {
@@ -587,48 +616,53 @@ const styles = StyleSheet.create({
         lineHeight: 14,
     },
     bottomBar: {
-        minHeight: 62,
+        minHeight: 72,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-around',
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#2A302A',
-        backgroundColor: '#0D100D',
+        justifyContent: 'center',
+        gap: 8,
+        marginHorizontal: 16,
+        marginBottom: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 7,
+        borderWidth: 1,
+        borderRadius: 26,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.22,
+        shadowRadius: 14,
+        elevation: 10,
     },
-    homeButton: {
-        minWidth: 90,
+    bottomNavButton: {
+        minHeight: 56,
+        flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 2,
-        paddingVertical: 6,
+        gap: 3,
+        paddingVertical: 5,
+        borderRadius: 18,
     },
-    homeIcon: {
-        color: '#777E76',
-        fontSize: 20,
-        lineHeight: 23,
+    selectedBottomNavButton: {
+        flex: 1,
     },
-    homeLabel: {
-        color: '#777E76',
+    bottomNavIconWrap: {
+        width: 25,
+        height: 25,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    bottomNavIcon: {
+        width: 19,
+        height: 19,
+        resizeMode: 'contain',
+    },
+    bottomNavLabel: {
         fontSize: 8,
         fontWeight: '600',
         letterSpacing: 0.5,
+        textAlign: 'center',
     },
-    profileTab: {
-        minWidth: 90,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 2,
-        paddingVertical: 6,
-    },
-    selectedProfileIcon: {
-        color: '#19F000',
-        fontSize: 20,
-        lineHeight: 23,
-    },
-    selectedProfileLabel: {
-        color: '#19F000',
-        fontSize: 8,
+    selectedBottomNavLabel: {
         fontWeight: '700',
-        letterSpacing: 0.5,
     },
 });

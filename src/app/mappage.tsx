@@ -18,7 +18,7 @@ import WebView, {
     type WebViewMessageEvent,
     type WebViewProps,
 } from 'react-native-webview';
-import { MAPTILER_API_KEY, SATELLITE_SOURCE } from '../constants/mapImagery';
+import { SATELLITE_SOURCE } from '../constants/mapImagery';
 import { useTheme } from '../contexts/ThemeContext';
 
 const SUMMIT = { latitude: 7.5885859, longitude: 125.5493518 } as const;
@@ -81,7 +81,6 @@ const mapHtmlTemplate = `<!DOCTYPE html>
   <style>
     html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #dce5d2; }
     .maplibregl-ctrl-logo { margin: 0 0 8px 8px !important; }
-    .peak-marker { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid #0ed607; border-radius: 50%; background: #19f000; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
     .user-marker { box-sizing: border-box; width: 16px; height: 16px; border: 3px solid #fff; border-radius: 50%; background: #2786ff; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
     .photo-marker { box-sizing: border-box; position: relative; width: 42px; height: 50px; display: flex; align-items: flex-start; justify-content: center; }
     .photo-marker::after { content: ''; position: absolute; z-index: 0; bottom: 0; left: 15px; width: 12px; height: 12px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -161,12 +160,6 @@ const mapHtmlTemplate = `<!DOCTYPE html>
     });
     map.on('load', () => {
       map.setTerrain({ source: 'terrain', exaggeration: 1.15 });
-      const markerElement = document.createElement('div');
-      markerElement.className = 'peak-marker';
-      new maplibregl.Marker({ element: markerElement, anchor: 'center' })
-        .setLngLat(peak)
-        .setPopup(new maplibregl.Popup({ offset: 16 }).setText('Mount Megatong · mapped peak'))
-        .addTo(map);
       send({ type: 'ready' });
     });
     map.on('error', (event) => {
@@ -284,28 +277,14 @@ const MapPage = () => {
     const [userLocation, setUserLocation] = useState<Location.LocationObjectCoords | null>(null);
     const [selectedPhoto, setSelectedPhoto] = useState<HikePhotoPin | null>(null);
     const [failedPhotoId, setFailedPhotoId] = useState<number | null>(null);
-    const [mapStatus, setMapStatus] = useState(
-        hikeLocation
-            ? Platform.OS === 'web'
-                ? 'Your current hike location is ready to open'
-                : 'Loading your current GPS location…'
-            : Platform.OS === 'web'
-                ? 'Open the summit map in your browser'
-                : MAPTILER_API_KEY
-                    ? 'Loading MapTiler satellite imagery…'
-                    : 'MapTiler key missing; showing Esri satellite imagery…',
-    );
 
     useEffect(() => {
-        if (Platform.OS === 'web' && hikeLocation) {
-            setMapStatus('Your current hike location is ready to open');
-        } else if (Platform.OS !== 'web' && mapReady && hikeLocation) {
+        if (Platform.OS !== 'web' && mapReady && hikeLocation) {
             mapRef.current?.injectJavaScript(
                 `window.showUserLocation(${hikeLocation.latitude}, ${hikeLocation.longitude}); true;`,
             );
-            setMapStatus(`Showing your GPS location${placeParam ? ` near ${placeParam}` : ''}`);
         }
-    }, [hikeLocation, mapReady, placeParam]);
+    }, [hikeLocation, mapReady]);
 
     useEffect(() => {
         if (Platform.OS !== 'web' && mapReady && userLocation) {
@@ -346,19 +325,12 @@ const MapPage = () => {
         try {
             message = JSON.parse(event.nativeEvent.data) as MapMessage;
         } catch {
-            setMapStatus('Map communication failed. Please reload the map.');
             return;
         }
 
         if (message.type === 'ready') {
             setMapReady(true);
-            setMapStatus(
-                MAPTILER_API_KEY
-                    ? 'MapTiler satellite imagery ready'
-                    : 'Esri satellite imagery ready. Add a MapTiler key to use MapTiler.',
-            );
         } else if (message.type === 'map-error') {
-            setMapStatus('Some map tiles could not load. Check your connection.');
         } else if (message.type === 'photo-selected' && Number.isInteger(message.photoId)) {
             const photo = photoPins.find((item) => item.id === message.photoId);
             if (photo) {
@@ -378,11 +350,9 @@ const MapPage = () => {
     };
 
     const showMyLocation = async () => {
-        setMapStatus('Finding your location…');
         try {
             const permission = await Location.requestForegroundPermissionsAsync();
             if (permission.status !== 'granted') {
-                setMapStatus('Location permission was not granted');
                 Alert.alert(
                     'Location permission needed',
                     'Allow location access to show your position on the map.',
@@ -396,14 +366,10 @@ const MapPage = () => {
             setUserLocation(currentPosition.coords);
 
             if (Platform.OS === 'web') {
-                setMapStatus('Opening your location in OpenStreetMap');
                 await openMap(currentPosition.coords.latitude, currentPosition.coords.longitude);
-            } else {
-                setMapStatus('Your location is shown on the map');
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Your current location is unavailable.';
-            setMapStatus('Could not get your location');
             Alert.alert('Unable to get location', message);
         }
     };
@@ -411,6 +377,7 @@ const MapPage = () => {
     const handleZoom = (delta: number) => {
         mapRef.current?.injectJavaScript(`window.zoomMap(${delta}); true;`);
     };
+
 
     const handleCenter = () => {
         const location = userLocation ?? hikeLocation;
@@ -433,10 +400,18 @@ const MapPage = () => {
         setMapStyle(MAP_STYLES[(currentIndex + 1) % MAP_STYLES.length]);
     };
 
+
     return (
         <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
             <View style={[styles.page, { backgroundColor: colors.background }]}>
-                <View style={[styles.header, { borderBottomColor: colors.border }]}>
+                <View style={[
+                    styles.header,
+                    {
+                        backgroundColor: colors.elevatedSurface,
+                        borderColor: colors.border,
+                        borderBottomColor: colors.border,
+                    },
+                ]}>
                     <Pressable
                         accessibilityLabel={hikeLocation ? 'Back to hike' : 'Back to home'}
                         accessibilityRole="button"
@@ -469,10 +444,10 @@ const MapPage = () => {
                         onPress={handleCenter}
                         style={[
                             styles.centerButton,
-                            { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                            { backgroundColor: colors.accent, borderColor: colors.accent },
                         ]}
                     >
-                        <Text style={[styles.centerButtonText, { color: colors.accent }]}>⌖</Text>
+                        <Text style={[styles.centerButtonText, { color: '#FFFFFF' }]}>⌖</Text>
                     </Pressable>
                 </View>
 
@@ -516,7 +491,6 @@ const MapPage = () => {
                                 <View style={styles.webPin}>
                                     <Text style={styles.webPinText}>⌖</Text>
                                 </View>
-                                <Text style={styles.webMapTitle}>{placeName}</Text>
                                 <Text style={styles.webMapText}>
                                     {hikeLocation
                                         ? 'Your hike GPS location is ready to open on a topographic map.'
@@ -544,7 +518,6 @@ const MapPage = () => {
                             allowFileAccess={false}
                             domStorageEnabled
                             javaScriptEnabled
-                            onError={() => setMapStatus('Map failed to load. Check your connection.')}
                             onMessage={handleMapMessage}
                             originWhitelist={['*']}
                             source={{ html: mapHtml, baseUrl: 'https://landas.app' }}
@@ -554,12 +527,6 @@ const MapPage = () => {
 
                     {Platform.OS !== 'web' && (
                         <>
-                            <View style={styles.mapLocationLabel}>
-                                <View style={styles.labelDot} />
-                                <Text numberOfLines={1} style={styles.mapLocationText}>
-                                    {placeName.toUpperCase()}
-                                </Text>
-                            </View>
                             <View style={styles.mapControls}>
                                 <Pressable
                                     accessibilityLabel={`Change map layer. Current layer: ${mapStyle}`}
@@ -619,59 +586,32 @@ const MapPage = () => {
                                 onPress={showMyLocation}
                                 style={styles.locateButton}
                             >
-                                <Text style={styles.locateIcon}>◎</Text>
-                                <Text style={styles.locateText}>MY LOCATION</Text>
+                                <View style={styles.locationStatusIcon}>
+                                    <View style={styles.locationStatusDot} />
+                                    <Text style={styles.locateIcon}>◎</Text>
+                                </View>
+                                <View style={styles.locationPanelCopy}>
+                                    <Text style={styles.locationPanelEyebrow}>MY LOCATION</Text>
+                                    <Text numberOfLines={1} style={styles.locationPanelTitle}>
+                                        {userLocation
+                                            ? 'Position found'
+                                            : hikeLocation
+                                                ? 'Hike position ready'
+                                                : 'Location unavailable'}
+                                    </Text>
+                                    <Text numberOfLines={1} style={styles.locationPanelSubtitle}>
+                                        {(userLocation ?? hikeLocation)
+                                            ? `${(userLocation ?? hikeLocation)?.latitude.toFixed(5)}, ${(userLocation ?? hikeLocation)?.longitude.toFixed(5)}`
+                                            : 'Tap to find your position'}
+                                    </Text>
+                                </View>
+                                <Text style={styles.locationPanelArrow}>→</Text>
                             </Pressable>
                         </>
                     )}
 
                 </View>
 
-                <View style={[styles.destinationCard, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-                    <View style={styles.cardHeading}>
-                        <View style={[styles.peakIcon, { backgroundColor: colors.accentSoft }]}>
-                            <Text style={[styles.peakIconText, { color: colors.accent }]}>⌃</Text>
-                        </View>
-                        <View style={styles.cardTitleWrap}>
-                            <Text style={[styles.cardEyebrow, { color: colors.subtle }]}>
-                                {hikeLocation ? 'CURRENT HIKE LOCATION' : 'MAPPED SUMMIT'}
-                            </Text>
-                            <Text style={[styles.cardTitle, { color: colors.foreground }]}>{placeName}</Text>
-                        </View>
-                        <View style={[styles.mapReadyBadge, { backgroundColor: colors.elevatedSurface, borderColor: colors.border }]}>
-                            <View style={[styles.readyDot, { backgroundColor: colors.accent }]} />
-                            <Text style={[styles.mapReadyText, { color: colors.secondary }]}>
-                                {Platform.OS === 'web' ? 'WEB' : mapReady ? 'LIVE' : 'MAP'}
-                            </Text>
-                        </View>
-                    </View>
-                    <Text style={[styles.cardDescription, { color: colors.secondary }]}>{mapStatus}</Text>
-                    <Text style={[styles.routeNotice, { color: colors.muted }]}>
-                        {hikeLocation
-                            ? photoPins.length > 0
-                                ? 'Blue marker shows your GPS location. Tap a photo pin to view its picture.'
-                                : 'Blue marker shows the GPS location sent from your hike session.'
-                            : 'Summit pin from OpenStreetMap · Verified hiking route not available'}
-                    </Text>
-                    <Text style={[styles.mapAttribution, { color: colors.muted }]}>
-                        Satellite imagery © {MAPTILER_API_KEY ? 'MapTiler · OpenStreetMap contributors' : 'Esri/Vantor'} · Topo © OpenStreetMap/SRTM/OpenTopoMap · Elevation © Mapterhorn
-                    </Text>
-                    <Pressable
-                        accessibilityRole="button"
-                        onPress={() =>
-                            openMap(
-                                (userLocation ?? hikeLocation)?.latitude,
-                                (userLocation ?? hikeLocation)?.longitude,
-                            )
-                        }
-                        style={[styles.openMapButton, { backgroundColor: colors.accent }]}
-                    >
-                        <Text style={[styles.openMapButtonText, { color: colors.accentText }]}>
-                            {hikeLocation ? 'OPEN CURRENT LOCATION IN OPENTOPOMAP' : 'OPEN SUMMIT IN OPENTOPOMAP'}
-                        </Text>
-                        <Text style={[styles.openMapArrow, { color: colors.accentText }]}>↗</Text>
-                    </Pressable>
-                </View>
             </View>
             <Modal
                 animationType="fade"
@@ -728,21 +668,33 @@ const styles = StyleSheet.create({
         backgroundColor: '#080A08',
     },
     header: {
-        height: 57,
+        position: 'absolute',
+        top: 10,
+        left: 10,
+        right: 10,
+        zIndex: 30,
+        height: 64,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 17,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 11,
+        borderWidth: 1,
+        borderRadius: 18,
+        borderBottomWidth: 1,
         borderBottomColor: '#252B25',
+        elevation: 8,
+        shadowColor: '#000000',
+        shadowOpacity: 0.28,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 5 },
     },
     backButton: {
-        width: 36,
-        height: 36,
+        width: 42,
+        height: 42,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: 14,
         backgroundColor: '#131713',
     },
     backArrow: {
@@ -769,13 +721,13 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     centerButton: {
-        width: 36,
-        height: 36,
+        width: 42,
+        height: 42,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#354333',
-        borderRadius: 18,
+        borderRadius: 14,
         backgroundColor: '#141B13',
     },
     centerButtonText: {
@@ -783,8 +735,11 @@ const styles = StyleSheet.create({
         fontSize: 21,
     },
     mapArea: {
-        flex: 1,
-        minHeight: 330,
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
         overflow: 'hidden',
         backgroundColor: '#DCE5D2',
     },
@@ -794,16 +749,16 @@ const styles = StyleSheet.create({
     },
     mapLocationLabel: {
         position: 'absolute',
-        top: 13,
-        left: 13,
-        height: 31,
+        top: 84,
+        left: 16,
+        height: 36,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 7,
         paddingHorizontal: 10,
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.2)',
-        borderRadius: 16,
+        borderRadius: 18,
         backgroundColor: 'rgba(9,12,9,0.78)',
     },
     labelDot: {
@@ -818,12 +773,19 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         letterSpacing: 0.7,
     },
+    summitName: {
+        alignSelf: 'flex-start',
+        paddingVertical: 3,
+        paddingHorizontal: 7,
+        borderWidth: 1,
+        borderRadius: 8,
+    },
     mapControls: {
         position: 'absolute',
-        top: 13,
-        right: 13,
+        top: 84,
+        right: 16,
         alignItems: 'center',
-        gap: 8,
+        gap: 7,
     },
     layerButton: {
         minWidth: 58,
@@ -903,26 +865,79 @@ const styles = StyleSheet.create({
     },
     locateButton: {
         position: 'absolute',
-        bottom: 15,
-        left: 13,
-        height: 39,
+        bottom: 20,
+        left: 16,
+        width: 244,
+        height: 72,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 7,
-        paddingHorizontal: 12,
+        paddingHorizontal: 10,
         borderWidth: 1,
-        borderColor: '#D5D9D2',
-        borderRadius: 20,
-        backgroundColor: '#FFFFFF',
-        elevation: 3,
+        borderColor: 'rgba(213,217,210,0.96)',
+        borderRadius: 18,
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        elevation: 6,
         shadowColor: '#000000',
-        shadowOpacity: 0.18,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.24,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+    },
+    locationStatusIcon: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 14,
+        backgroundColor: '#172216',
+    },
+    locationStatusDot: {
+        position: 'absolute',
+        top: 7,
+        right: 7,
+        width: 7,
+        height: 7,
+        borderWidth: 1.5,
+        borderColor: '#FFFFFF',
+        borderRadius: 4,
+        backgroundColor: '#19F000',
     },
     locateIcon: {
+        color: '#FFFFFF',
+        fontSize: 20,
+        lineHeight: 24,
+    },
+    locationPanelCopy: {
+        flex: 1,
+        marginHorizontal: 10,
+    },
+    locationPanelEyebrow: {
         color: '#198A0C',
-        fontSize: 18,
+        fontSize: 8,
+        fontWeight: '900',
+        letterSpacing: 1,
+    },
+    locationPanelTitle: {
+        marginTop: 3,
+        color: '#182018',
+        fontSize: 12,
+        fontWeight: '800',
+    },
+    locationPanelSubtitle: {
+        marginTop: 2,
+        color: '#747D72',
+        fontSize: 8,
+        lineHeight: 11,
+    },
+    locationPanelArrow: {
+        width: 28,
+        height: 28,
+        textAlign: 'center',
+        textAlignVertical: 'center',
+        borderRadius: 14,
+        backgroundColor: '#EEF2EA',
+        color: '#202820',
+        fontSize: 16,
+        lineHeight: 27,
     },
     locateText: {
         color: '#202820',
@@ -936,11 +951,18 @@ const styles = StyleSheet.create({
         fontSize: 8,
     },
     destinationCard: {
+        position: 'absolute',
+        right: 10,
+        bottom: 10,
+        left: 10,
+        zIndex: 20,
         paddingHorizontal: 16,
-        paddingTop: 13,
-        paddingBottom: 10,
+        paddingTop: 12,
+        paddingBottom: 12,
         borderTopWidth: 1,
         borderTopColor: '#293029',
+        borderWidth: 1,
+        borderRadius: 22,
         backgroundColor: '#0D100D',
     },
     cardHeading: {
@@ -948,12 +970,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     peakIcon: {
-        width: 38,
-        height: 38,
+        width: 40,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 10,
-        borderRadius: 12,
+        borderRadius: 14,
         backgroundColor: '#1A2618',
     },
     peakIconText: {
@@ -1011,13 +1033,13 @@ const styles = StyleSheet.create({
         lineHeight: 12,
     },
     openMapButton: {
-        height: 39,
+        height: 42,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 9,
-        marginTop: 11,
-        borderRadius: 11,
+        marginTop: 8,
+        borderRadius: 14,
         backgroundColor: '#19F000',
     },
     openMapButtonText: {
@@ -1123,5 +1145,81 @@ const styles = StyleSheet.create({
         fontSize: 9,
         fontWeight: '900',
         letterSpacing: 0.7,
+    },
+    summitNameButton: {
+        marginTop: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderWidth: 1,
+        borderColor: '#FFFFFF',
+        borderRadius: 12,
+        backgroundColor: 'rgba(8,10,8,0.88)',
+    },
+    summitModalBackdrop: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        backgroundColor: 'rgba(0,0,0,0.62)',
+    },
+    summitSheet: {
+        paddingHorizontal: 18,
+        paddingTop: 10,
+        paddingBottom: 24,
+        borderTopWidth: 1,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+    },
+    summitHandle: {
+        alignSelf: 'center',
+        width: 38,
+        height: 4,
+        marginBottom: 12,
+        borderRadius: 2,
+        backgroundColor: '#8D948B',
+    },
+    summitSheetHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    summitCloseButton: {
+        width: 38,
+        height: 38,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 19,
+    },
+    summitCloseText: {
+        fontSize: 28,
+        lineHeight: 32,
+    },
+    summitDetails: {
+        flexDirection: 'row',
+        marginTop: 16,
+        padding: 12,
+        borderWidth: 1,
+        borderRadius: 14,
+    },
+    summitDetailItem: {
+        flex: 1,
+    },
+    summitDetailDivider: {
+        width: 1,
+        marginHorizontal: 12,
+    },
+    summitDetailLabel: {
+        fontSize: 8,
+        fontWeight: '800',
+        letterSpacing: 1,
+    },
+    summitDetailValue: {
+        marginTop: 4,
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    summitDescription: {
+        marginTop: 14,
+        fontSize: 11,
+        lineHeight: 17,
     },
 });
