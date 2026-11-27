@@ -1,6 +1,6 @@
-import * as Location from 'expo-location';
-import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -22,7 +22,6 @@ import { MAPTILER_API_KEY } from '../constants/mapImagery';
 import { useTheme } from '../contexts/ThemeContext';
 
 type HikePhase = 'ready' | 'tracking' | 'paused' | 'complete';
-type HikeMetricProps = { label: string; value: string };
 type HikeRoutePoint = { latitude: number; longitude: number };
 type HikePhotoPin = HikeRoutePoint & {
     id: number;
@@ -104,17 +103,6 @@ const distanceBetween = (
     );
 };
 
-const HikeMetric = ({ label, value }: HikeMetricProps) => {
-    const { colors } = useTheme();
-
-    return (
-        <View style={styles.metric}>
-            <Text style={[styles.metricLabel, { color: colors.muted }]}>{label}</Text>
-            <Text style={[styles.metricValue, { color: colors.foreground }]}>{value}</Text>
-        </View>
-    );
-};
-
 const HikeSessionPage = () => {
     const { colors } = useTheme();
     const [phase, setPhase] = useState<HikePhase>('ready');
@@ -126,6 +114,7 @@ const HikeSessionPage = () => {
     const [routePoints, setRoutePoints] = useState<HikeRoutePoint[]>([]);
     const [photoPins, setPhotoPins] = useState<HikePhotoPin[]>([]);
     const [selectedPhoto, setSelectedPhoto] = useState<HikePhotoPin | null>(null);
+    const [isMapExpanded, setIsMapExpanded] = useState(false);
     const [fromPlace, setFromPlace] = useState('');
     const [toPlace, setToPlace] = useState('');
     const [placeName, setPlaceName] = useState('Location not set');
@@ -559,6 +548,24 @@ const HikeSessionPage = () => {
                 ? 'Not started'
                 : 'Searching'
             : `${Math.round(gpsAccuracy)} m`;
+    const gpsSignalLabel =
+        gpsAccuracy == null
+            ? 'NO SIGNAL'
+            : gpsAccuracy <= 10
+                ? 'STRONG SIGNAL'
+                : gpsAccuracy <= 30
+                    ? 'GOOD SIGNAL'
+                    : 'WEAK SIGNAL';
+    const gpsSignalColor =
+        gpsAccuracy == null
+            ? colors.muted
+            : gpsAccuracy <= 10
+                ? colors.accent
+                : gpsAccuracy <= 30
+                    ? '#D8B64C'
+                    : '#E27C5B';
+    const gpsSignalStrength =
+        gpsAccuracy == null ? 0 : gpsAccuracy <= 10 ? 4 : gpsAccuracy <= 30 ? 3 : 1;
 
     return (
         <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
@@ -590,6 +597,61 @@ const HikeSessionPage = () => {
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
                 >
+                    <View style={[styles.trackingHero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={styles.heroTopRow}>
+                            <View style={[styles.statusPill, { backgroundColor: colors.accentSoft }]}>
+                                <View
+                                    style={[
+                                        styles.statusDot,
+                                        { backgroundColor: phase === 'tracking' ? colors.accent : colors.muted },
+                                    ]}
+                                />
+                                <Text style={[styles.statusLabel, { color: colors.foreground }]}>
+                                    {phase === 'tracking' ? 'RECORDING' : phase === 'paused' ? 'PAUSED' : phase === 'complete' ? 'HIKE COMPLETE' : 'READY'}
+                                </Text>
+                            </View>
+                            <Text style={[styles.heroActivityType, { color: colors.muted }]}>HIKING</Text>
+                        </View>
+                        <Text style={[styles.trackingHeroMessage, { color: colors.secondary }]}>{statusMessage}</Text>
+                        <View style={[styles.metricsCard, { backgroundColor: colors.elevatedSurface }]}>
+                            <View style={styles.metric}>
+                                <Text style={[styles.metricLabel, { color: colors.muted }]}>TIME</Text>
+                                <Text style={[styles.heroMetricValue, { color: colors.foreground }]}>{formatDuration(elapsedSeconds)}</Text>
+                            </View>
+                            <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+                            <View style={styles.metric}>
+                                <Text style={[styles.metricLabel, { color: colors.muted }]}>DISTANCE</Text>
+                                <Text style={[styles.heroMetricValue, { color: colors.foreground }]}>{formatDistance(distanceMeters)}</Text>
+                            </View>
+                        </View>
+                    </View>
+
+                    <View style={[styles.mapPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={styles.mapPanelHeading}>
+                            <View>
+                                <Text style={[styles.mapPanelEyebrow, { color: colors.muted }]}>ROUTE</Text>
+                                <Text style={[styles.mapPanelTitle, { color: colors.foreground }]}>
+                                    {placeName}
+                                </Text>
+                            </View>
+                            <Pressable
+                                accessibilityLabel="Open full trail map"
+                                accessibilityRole="button"
+                                onPress={openFullMap}
+                                style={[styles.mapPanelActionButton, { backgroundColor: colors.accentSoft }]}
+                            >
+                                <Text style={[styles.mapPanelAction, { color: colors.accent }]}>FULL MAP ↗</Text>
+                            </Pressable>
+                        </View>
+                        <HikeMapPreview
+                            location={lastLocation}
+                            photoPins={photoPins}
+                            routePoints={routePoints}
+                            onOpenMap={() => setIsMapExpanded(true)}
+                            onPhotoPress={openPhotoPin}
+                        />
+                    </View>
+
                     <View style={[styles.placeCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={styles.placeCopy}>
                             <Text style={[styles.placeEyebrow, { color: colors.muted }]}>CURRENT PLACE</Text>
@@ -685,27 +747,6 @@ const HikeSessionPage = () => {
                         </Text>
                     </View>
 
-                    <View style={[styles.mapPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <View style={styles.mapPanelHeading}>
-                            <View>
-                                <Text style={[styles.mapPanelEyebrow, { color: colors.muted }]}>YOUR HIKE MAP</Text>
-                                <Text style={[styles.mapPanelTitle, { color: colors.foreground }]}>
-                                    {placeName}
-                                </Text>
-                            </View>
-                            <Text style={[styles.mapPanelAction, { color: colors.accent }]}>
-                                {phase === 'tracking' ? 'TRACKING' : 'LIVE VIEW'}
-                            </Text>
-                        </View>
-                        <HikeMapPreview
-                            location={lastLocation}
-                            photoPins={photoPins}
-                            routePoints={routePoints}
-                            onOpenMap={openFullMap}
-                            onPhotoPress={openPhotoPin}
-                        />
-                    </View>
-
                     <View style={[styles.photoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={styles.photoCardHeading}>
                             <View style={styles.photoCardCopy}>
@@ -768,27 +809,6 @@ const HikeSessionPage = () => {
                         <Text style={[styles.photoNote, { color: colors.muted }]}>
                             Tracking may pause while the camera is open; tap Resume if needed. Photos are not saved after leaving this screen.
                         </Text>
-                    </View>
-
-                    <View style={[styles.metricsCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <HikeMetric label="DURATION" value={formatDuration(elapsedSeconds)} />
-                        <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
-                        <HikeMetric label="DISTANCE" value={formatDistance(distanceMeters)} />
-                    </View>
-
-                    <View style={[styles.statusCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <View style={styles.statusHeading}>
-                            <View
-                                style={[
-                                    styles.statusDot,
-                                    { backgroundColor: phase === 'tracking' ? colors.accent : colors.muted },
-                                ]}
-                            />
-                            <Text style={[styles.statusLabel, { color: colors.foreground }]}>
-                                {phase === 'tracking' ? 'RECORDING' : phase === 'paused' ? 'PAUSED' : phase === 'complete' ? 'FINISHED' : 'READY'}
-                            </Text>
-                        </View>
-                        <Text style={[styles.statusMessage, { color: colors.secondary }]}>{statusMessage}</Text>
                     </View>
 
                     <View style={[styles.gpsCard, { backgroundColor: colors.elevatedSurface, borderColor: colors.border }]}>
@@ -919,6 +939,122 @@ const HikeSessionPage = () => {
                     )}
                 </View>
             </Modal>
+            <Modal
+                animationType="slide"
+                onRequestClose={() => setIsMapExpanded(false)}
+                statusBarTranslucent
+                visible={isMapExpanded}
+            >
+                <SafeAreaView style={[styles.expandedMapScreen, { backgroundColor: colors.background }]}>
+                    <View style={styles.expandedMapCanvas}>
+                        <HikeMapPreview
+                            expanded
+                            location={lastLocation}
+                            photoPins={photoPins}
+                            routePoints={routePoints}
+                            onOpenMap={openFullMap}
+                            onPhotoPress={openPhotoPin}
+                        />
+                        <View style={styles.expandedMapHeader}>
+                            <Pressable
+                                accessibilityLabel="Close expanded hike map"
+                                accessibilityRole="button"
+                                onPress={() => setIsMapExpanded(false)}
+                                style={[styles.expandedMapClose, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                            >
+                                <Text style={[styles.expandedMapCloseText, { color: colors.foreground }]}>×</Text>
+                            </Pressable>
+                            <View style={[styles.expandedMapTitleWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <Text style={[styles.expandedMapEyebrow, { color: colors.muted }]}>HIKE MAP</Text>
+                                <Text numberOfLines={1} style={[styles.expandedMapTitle, { color: colors.foreground }]}>
+                                    {placeName}
+                                </Text>
+                            </View>
+                        </View>
+                        <View style={[styles.expandedActivityPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={styles.expandedSignalRow}>
+                            <View style={styles.expandedSignalCopy}>
+                                <View style={styles.signalBars}>
+                                    {[8, 12, 16, 20].map((height, index) => (
+                                        <View
+                                            key={height}
+                                            style={[
+                                                styles.signalBar,
+                                                { height, backgroundColor: index < gpsSignalStrength ? gpsSignalColor : colors.border },
+                                            ]}
+                                        />
+                                    ))}
+                                </View>
+                                <Text style={[styles.expandedSignalLabel, { color: colors.foreground }]}>{gpsSignalLabel}</Text>
+                            </View>
+                            <Text style={[styles.expandedSignalAccuracy, { color: colors.secondary }]}>
+                                GPS accuracy · {gpsAccuracyLabel}
+                            </Text>
+                        </View>
+                        <View style={styles.expandedMetrics}>
+                            <View style={styles.expandedMetric}>
+                                <Text style={[styles.expandedMetricLabel, { color: colors.muted }]}>TIME</Text>
+                                <Text style={[styles.expandedMetricValue, { color: colors.foreground }]}>{formatDuration(elapsedSeconds)}</Text>
+                            </View>
+                            <View style={[styles.expandedMetricDivider, { backgroundColor: colors.border }]} />
+                            <View style={styles.expandedMetric}>
+                                <Text style={[styles.expandedMetricLabel, { color: colors.muted }]}>DISTANCE</Text>
+                                <Text style={[styles.expandedMetricValue, { color: colors.foreground }]}>{formatDistance(distanceMeters)}</Text>
+                            </View>
+                        </View>
+                        {phase === 'ready' && (
+                            <Pressable
+                                accessibilityLabel="Start hike tracking from expanded map"
+                                accessibilityRole="button"
+                                disabled={isStarting}
+                                onPress={startHike}
+                                style={[styles.expandedPrimaryButton, { backgroundColor: colors.accent }, isStarting && styles.disabledButton]}
+                            >
+                                <Text style={[styles.primaryButtonText, { color: colors.accentText }]}>
+                                    {isStarting ? 'CONNECTING TO GPS…' : 'START HIKE'}
+                                </Text>
+                            </Pressable>
+                        )}
+                        {phase === 'paused' && (
+                            <Pressable
+                                accessibilityLabel="Resume hike tracking from expanded map"
+                                accessibilityRole="button"
+                                disabled={isStarting}
+                                onPress={resumeHike}
+                                style={[styles.expandedPrimaryButton, { backgroundColor: colors.accent }, isStarting && styles.disabledButton]}
+                            >
+                                <Text style={[styles.primaryButtonText, { color: colors.accentText }]}>
+                                    {isStarting ? 'RECONNECTING…' : 'RESUME HIKE'}
+                                </Text>
+                            </Pressable>
+                        )}
+                        {phase === 'tracking' && (
+                            <Pressable
+                                accessibilityLabel="Pause hike tracking from expanded map"
+                                accessibilityRole="button"
+                                onPress={pauseHike}
+                                style={[styles.expandedPrimaryButton, { backgroundColor: colors.accent }]}
+                            >
+                                <Text style={[styles.primaryButtonText, { color: colors.accentText }]}>PAUSE HIKE</Text>
+                            </Pressable>
+                        )}
+                        {phase === 'complete' && (
+                            <Pressable
+                                accessibilityLabel="Start another hike from expanded map"
+                                accessibilityRole="button"
+                                onPress={() => {
+                                    resetHike();
+                                    setIsMapExpanded(false);
+                                }}
+                                style={[styles.expandedPrimaryButton, { backgroundColor: colors.accent }]}
+                            >
+                                <Text style={[styles.primaryButtonText, { color: colors.accentText }]}>START ANOTHER HIKE</Text>
+                            </Pressable>
+                        )}
+                        </View>
+                    </View>
+                </SafeAreaView>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -935,7 +1071,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#080A08',
     },
     header: {
-        height: 57,
+        height: 66,
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 17,
@@ -943,13 +1079,13 @@ const styles = StyleSheet.create({
         borderBottomColor: '#252B25',
     },
     headerButton: {
-        width: 36,
-        height: 36,
+        width: 42,
+        height: 42,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: 15,
         backgroundColor: '#131713',
     },
     backArrow: {
@@ -973,14 +1109,14 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     mapButton: {
-        minWidth: 48,
-        height: 34,
+        minWidth: 58,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 10,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 17,
+        borderRadius: 14,
         backgroundColor: '#131713',
     },
     mapButtonText: {
@@ -990,19 +1126,57 @@ const styles = StyleSheet.create({
     },
     content: {
         paddingHorizontal: 16,
-        paddingTop: 14,
-        paddingBottom: 14,
-        gap: 10,
+        paddingTop: 16,
+        paddingBottom: 18,
+        gap: 12,
+    },
+    trackingHero: {
+        padding: 16,
+        borderWidth: 1,
+        borderRadius: 20,
+        gap: 12,
+        elevation: 3,
+        shadowColor: '#000000',
+        shadowOpacity: 0.14,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+    },
+    heroTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    statusPill: {
+        minHeight: 28,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 7,
+        paddingHorizontal: 10,
+        borderRadius: 14,
+    },
+    heroActivityType: {
+        fontSize: 8,
+        fontWeight: '900',
+        letterSpacing: 1.2,
+    },
+    trackingHeroMessage: {
+        fontSize: 10,
+        lineHeight: 15,
+    },
+    heroMetricValue: {
+        fontSize: 29,
+        fontWeight: '900',
+        fontVariant: ['tabular-nums'],
     },
     placeCard: {
-        minHeight: 82,
+        minHeight: 90,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        padding: 13,
+        padding: 15,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 15,
+        borderRadius: 18,
         backgroundColor: '#101310',
     },
     placeCopy: {
@@ -1015,7 +1189,7 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     placeName: {
-        fontSize: 17,
+        fontSize: 18,
         fontWeight: '800',
     },
     placeHint: {
@@ -1023,10 +1197,10 @@ const styles = StyleSheet.create({
         lineHeight: 13,
     },
     routeCard: {
-        padding: 14,
+        padding: 16,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 15,
+        borderRadius: 18,
         backgroundColor: '#101310',
         gap: 12,
     },
@@ -1062,10 +1236,10 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     routeInput: {
-        minHeight: 42,
-        paddingHorizontal: 11,
+        minHeight: 46,
+        paddingHorizontal: 13,
         borderWidth: 1,
-        borderRadius: 10,
+        borderRadius: 13,
         fontSize: 12,
     },
     routeSummary: {
@@ -1087,10 +1261,10 @@ const styles = StyleSheet.create({
         lineHeight: 13,
     },
     photoCard: {
-        padding: 14,
+        padding: 16,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 15,
+        borderRadius: 18,
         backgroundColor: '#101310',
         gap: 10,
     },
@@ -1134,8 +1308,8 @@ const styles = StyleSheet.create({
     },
     photoThumbnail: {
         width: 120,
-        height: 92,
-        borderRadius: 10,
+        height: 104,
+        borderRadius: 13,
         backgroundColor: '#202820',
     },
     photoCaption: {
@@ -1205,10 +1379,10 @@ const styles = StyleSheet.create({
         letterSpacing: 0.5,
     },
     mapPanel: {
-        padding: 12,
+        padding: 14,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: 20,
         backgroundColor: '#101310',
     },
     mapPanelHeading: {
@@ -1231,6 +1405,12 @@ const styles = StyleSheet.create({
         fontSize: 8,
         fontWeight: '900',
         letterSpacing: 0.8,
+    },
+    mapPanelActionButton: {
+        minHeight: 30,
+        justifyContent: 'center',
+        paddingHorizontal: 10,
+        borderRadius: 15,
     },
     statusCard: {
         padding: 14,
@@ -1261,19 +1441,17 @@ const styles = StyleSheet.create({
         lineHeight: 16,
     },
     metricsCard: {
-        minHeight: 89,
+        minHeight: 92,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 13,
-        borderWidth: 1,
-        borderColor: '#293229',
-        borderRadius: 14,
-        backgroundColor: '#101310',
+        paddingVertical: 12,
+        borderRadius: 16,
+        backgroundColor: '#151A15',
     },
     metric: {
         flex: 1,
         alignItems: 'center',
-        gap: 5,
+        gap: 7,
     },
     metricLabel: {
         fontSize: 8,
@@ -1287,18 +1465,18 @@ const styles = StyleSheet.create({
     },
     metricDivider: {
         width: StyleSheet.hairlineWidth,
-        height: 42,
+        height: 48,
         backgroundColor: '#293229',
     },
     gpsCard: {
-        minHeight: 62,
+        minHeight: 68,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 14,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 13,
+        borderRadius: 16,
         backgroundColor: '#151A15',
     },
     gpsCopy: {
@@ -1321,20 +1499,150 @@ const styles = StyleSheet.create({
     },
     footer: {
         paddingHorizontal: 16,
-        paddingTop: 10,
-        paddingBottom: 6,
+        paddingTop: 12,
+        paddingBottom: 8,
         borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    expandedMapScreen: {
+        flex: 1,
+    },
+    expandedMapCanvas: {
+        flex: 1,
+        position: 'relative',
+    },
+    expandedMapHeader: {
+        position: 'absolute',
+        top: 12,
+        left: 14,
+        right: 14,
+        zIndex: 2,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    expandedMapClose: {
+        width: 40,
+        height: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderRadius: 20,
+    },
+    expandedMapCloseText: {
+        marginTop: -2,
+        fontSize: 28,
+        lineHeight: 32,
+    },
+    expandedMapTitleWrap: {
+        flex: 1,
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderRadius: 14,
+    },
+    expandedMapEyebrow: {
+        fontSize: 8,
+        fontWeight: '900',
+        letterSpacing: 1.1,
+    },
+    expandedMapTitle: {
+        marginTop: 3,
+        fontSize: 14,
+        fontWeight: '800',
+    },
+    expandedActivityPanel: {
+        position: 'absolute',
+        right: 12,
+        bottom: 12,
+        left: 12,
+        zIndex: 2,
+        paddingHorizontal: 18,
+        paddingTop: 15,
+        paddingBottom: 16,
+        borderWidth: 1,
+        borderRadius: 24,
+        gap: 14,
+        elevation: 10,
+        shadowColor: '#000000',
+        shadowOpacity: 0.3,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 6 },
+    },
+    expandedSignalRow: {
+        minHeight: 32,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+    },
+    expandedSignalCopy: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 9,
+    },
+    signalBars: {
+        height: 22,
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: 2,
+    },
+    signalBar: {
+        width: 4,
+        borderRadius: 2,
+    },
+    expandedSignalLabel: {
+        fontSize: 9,
+        fontWeight: '900',
+        letterSpacing: 0.6,
+    },
+    expandedSignalAccuracy: {
+        fontSize: 9,
+        fontWeight: '600',
+    },
+    expandedMetrics: {
+        minHeight: 68,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    expandedMetric: {
+        flex: 1,
+        alignItems: 'center',
+        gap: 5,
+    },
+    expandedMetricLabel: {
+        fontSize: 8,
+        fontWeight: '900',
+        letterSpacing: 1,
+    },
+    expandedMetricValue: {
+        fontSize: 21,
+        fontWeight: '900',
+        fontVariant: ['tabular-nums'],
+    },
+    expandedMetricDivider: {
+        width: StyleSheet.hairlineWidth,
+        height: 36,
+    },
+    expandedPrimaryButton: {
+        minHeight: 52,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 15,
     },
     actionRow: {
         flexDirection: 'row',
         gap: 9,
     },
     primaryButton: {
-        minHeight: 48,
+        minHeight: 54,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 18,
-        borderRadius: 12,
+        borderRadius: 16,
         backgroundColor: '#19F000',
     },
     flexButton: {
@@ -1346,13 +1654,13 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     secondaryButton: {
-        minHeight: 48,
+        minHeight: 54,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 18,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 12,
+        borderRadius: 16,
         backgroundColor: '#151A15',
     },
     secondaryButtonText: {
@@ -1364,10 +1672,10 @@ const styles = StyleSheet.create({
         opacity: 0.65,
     },
     noticeCard: {
-        padding: 14,
+        padding: 15,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 14,
+        borderRadius: 17,
         backgroundColor: '#101310',
     },
     noticeTitle: {

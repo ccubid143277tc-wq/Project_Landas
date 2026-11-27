@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import WebView, {
@@ -23,6 +23,7 @@ type HikeMapPreviewProps = {
     routePoints: HikeMapLocation[];
     onOpenMap: () => void;
     onPhotoPress: (photoId: number) => void;
+    expanded?: boolean;
 };
 
 type HikeMapMessage = {
@@ -163,24 +164,26 @@ const HikeMapPreview = ({
     routePoints,
     onOpenMap,
     onPhotoPress,
+    expanded = false,
 }: HikeMapPreviewProps) => {
     const { colors } = useTheme();
     const mapRef = useRef<WebView<WebViewProps>>(null);
-    const [mapHtml, setMapHtml] = useState<string | null>(null);
+    const [initialLocation] = useState(location);
+    const mapHtml = useMemo(
+        () =>
+            mapHtmlTemplate.replace(
+                '__INITIAL_CENTER__',
+                JSON.stringify(
+                    initialLocation
+                        ? [initialLocation.longitude, initialLocation.latitude]
+                        : [125.5493518, 7.5885859],
+                ),
+            ),
+        [initialLocation],
+    );
     const [mapReady, setMapReady] = useState(false);
     const [mapError, setMapError] = useState(false);
     const syncedRouteCount = useRef(0);
-
-    useEffect(() => {
-        if (location && mapHtml === null) {
-            setMapHtml(
-                mapHtmlTemplate.replace(
-                    '__INITIAL_CENTER__',
-                    JSON.stringify([location.longitude, location.latitude]),
-                ),
-            );
-        }
-    }, [location, mapHtml]);
 
     useEffect(() => {
         if (Platform.OS === 'web' || !mapReady) {
@@ -257,9 +260,9 @@ const HikeMapPreview = ({
     };
 
     return (
-        <View>
-            <View style={[styles.mapFrame, { borderColor: colors.border }]}>
-                {Platform.OS === 'web' || !location || !mapHtml ? (
+        <View style={expanded && styles.expandedContainer}>
+            <View style={[styles.mapFrame, expanded && styles.expandedMapFrame, { borderColor: colors.border }]}>
+                {Platform.OS === 'web' || !location ? (
                     <View style={[styles.webFallback, { backgroundColor: colors.elevatedSurface }]}>
                         <Text style={[styles.webFallbackTitle, { color: colors.foreground }]}>
                             {!location ? 'Waiting for GPS' : Platform.OS === 'web' ? 'GPS map preview' : 'Loading your map'}
@@ -286,7 +289,7 @@ const HikeMapPreview = ({
                         style={styles.map}
                     />
                 )}
-                {location && (
+                {location && !expanded && (
                     <View pointerEvents="box-none" style={styles.expandOverlay}>
                         <Pressable
                             accessibilityHint="Opens the full interactive trail map"
@@ -302,7 +305,11 @@ const HikeMapPreview = ({
                 )}
                 <View
                     pointerEvents="none"
-                    style={[styles.mapBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    style={[
+                        styles.mapBadge,
+                        expanded && styles.expandedMapBadge,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
                 >
                     <View
                         style={[
@@ -322,11 +329,13 @@ const HikeMapPreview = ({
                     </View>
                 )}
             </View>
-            <Text style={[styles.mapNote, { color: colors.muted }]}>
-                {Platform.OS === 'web'
-                    ? 'Interactive trail and photo pins are available in the mobile app.'
-                    : 'GPS trail appears while recording · photo pins show your snapshots.'}
-            </Text>
+            {!expanded && (
+                <Text style={[styles.mapNote, { color: colors.muted }]}>
+                    {Platform.OS === 'web'
+                        ? 'Interactive trail and photo pins are available in the mobile app.'
+                        : 'GPS trail appears while recording · photo pins show your snapshots.'}
+                </Text>
+            )}
         </View>
     );
 };
@@ -341,6 +350,16 @@ const styles = StyleSheet.create({
         borderColor: '#293229',
         borderRadius: 16,
         backgroundColor: '#101310',
+    },
+    expandedContainer: {
+        flex: 1,
+    },
+    expandedMapFrame: {
+        flex: 1,
+        height: undefined,
+        minHeight: 0,
+        borderWidth: 0,
+        borderRadius: 0,
     },
     map: {
         flex: 1,
@@ -402,6 +421,9 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#293229',
         borderRadius: 13,
+    },
+    expandedMapBadge: {
+        top: 66,
     },
     mapBadgeDot: {
         width: 7,
