@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert,
     Image,
@@ -20,6 +20,10 @@ import WebView, {
 } from 'react-native-webview';
 import { SATELLITE_SOURCE } from '../constants/mapImagery';
 import { useTheme } from '../contexts/ThemeContext';
+import {
+    loadTrailHazardReports,
+    type TrailHazardReport,
+} from '../utils/trailHazards';
 
 const SUMMIT = { latitude: 7.5885859, longitude: 125.5493518 } as const;
 type HikePhotoPin = {
@@ -85,6 +89,13 @@ const mapHtmlTemplate = `<!DOCTYPE html>
     .photo-marker { box-sizing: border-box; position: relative; width: 42px; height: 50px; display: flex; align-items: flex-start; justify-content: center; }
     .photo-marker::after { content: ''; position: absolute; z-index: 0; bottom: 0; left: 15px; width: 12px; height: 12px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
     .photo-marker img { box-sizing: border-box; position: relative; z-index: 1; width: 40px; height: 40px; object-fit: cover; border: 2px solid #fff; border-radius: 10px; background: #e97124; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+    .hazard-marker { box-sizing: border-box; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; border-radius: 50% 50% 50% 8px; background: #e97124; color: #fff; font: 900 18px -apple-system, BlinkMacSystemFont, sans-serif; transform: rotate(-45deg); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+    .hazard-marker span { transform: rotate(45deg); }
+    .hazard-popup { min-width: 160px; max-width: 220px; }
+    .hazard-popup-title { margin: 0 0 7px; color: #182018; font-size: 12px; font-weight: 800; }
+    .hazard-popup-photos { display: flex; gap: 5px; margin-bottom: 7px; }
+    .hazard-popup-photos img { width: 54px; height: 54px; object-fit: cover; border-radius: 7px; }
+    .hazard-popup-description { margin: 0; color: #4B554A; font-size: 10px; line-height: 14px; }
     .maplibregl-popup-content { padding: 10px 12px; border-radius: 10px; font: 600 12px -apple-system, BlinkMacSystemFont, sans-serif; }
     .maplibregl-popup-close-button { padding: 4px 7px; }
   </style>
@@ -203,6 +214,49 @@ const mapHtmlTemplate = `<!DOCTYPE html>
           .addTo(map);
       });
     };
+    let hazardMarkers = [];
+    const hazardColors = {
+      'Trail obstruction': '#EA580C',
+      'Landslide or rockfall': '#DC2626',
+      'Flooding': '#2563EB',
+      'Damaged trail or bridge': '#CA8A04',
+      'Wildlife': '#7E22CE',
+      'Other': '#475569'
+    };
+    window.setHazardReports = (reports) => {
+      hazardMarkers.forEach((marker) => marker.remove());
+      hazardMarkers = reports.map((report) => {
+        const element = document.createElement('div');
+        element.className = 'hazard-marker';
+        element.style.backgroundColor = hazardColors[report.category] || hazardColors.Other;
+        element.setAttribute('role', 'img');
+        element.setAttribute('aria-label', report.category + ' hazard');
+        element.innerHTML = '<span>!</span>';
+        const popupContent = document.createElement('div');
+        popupContent.className = 'hazard-popup';
+        const title = document.createElement('h3');
+        title.className = 'hazard-popup-title';
+        title.textContent = report.category;
+        popupContent.appendChild(title);
+        const photos = document.createElement('div');
+        photos.className = 'hazard-popup-photos';
+        (report.photoThumbnails || []).forEach((thumbnail, index) => {
+          const image = document.createElement('img');
+          image.src = thumbnail;
+          image.alt = 'Hazard photo ' + (index + 1);
+          photos.appendChild(image);
+        });
+        if (photos.childElementCount > 0) popupContent.appendChild(photos);
+        const description = document.createElement('p');
+        description.className = 'hazard-popup-description';
+        description.textContent = report.description;
+        popupContent.appendChild(description);
+        return new maplibregl.Marker({ element, anchor: 'bottom' })
+          .setLngLat([report.longitude, report.latitude])
+          .setPopup(new maplibregl.Popup({ offset: 14 }).setDOMContent(popupContent))
+          .addTo(map);
+      });
+    };
   </script>
 </body>
 </html>`;
@@ -277,6 +331,31 @@ const MapPage = () => {
     const [userLocation, setUserLocation] = useState<Location.LocationObjectCoords | null>(null);
     const [selectedPhoto, setSelectedPhoto] = useState<HikePhotoPin | null>(null);
     const [failedPhotoId, setFailedPhotoId] = useState<number | null>(null);
+    const [hazardReports, setHazardReports] = useState<TrailHazardReport[]>([]);
+
+    useFocusEffect(
+        useCallback(() => {
+            let isActive = true;
+            loadTrailHazardReports()
+                .then((reports) => {
+                    if (isActive) {
+                        setHazardReports(reports);
+                    }
+                })
+                .catch((error: unknown) => {
+                    if (isActive) {
+                        Alert.alert(
+                            'Hazard reports could not be loaded',
+                            error instanceof Error ? error.message : 'Saved reports are unavailable.',
+                        );
+                    }
+                });
+
+            return () => {
+                isActive = false;
+            };
+        }, []),
+    );
 
     useEffect(() => {
         if (Platform.OS !== 'web' && mapReady && hikeLocation) {
@@ -319,6 +398,22 @@ const MapPage = () => {
             );
         }
     }, [mapReady, photoPins]);
+
+    useEffect(() => {
+        if (Platform.OS !== 'web' && mapReady) {
+            const markers = hazardReports.map(({ id, category, description, latitude, longitude, photoThumbnails }) => ({
+                id,
+                category,
+                description,
+                latitude,
+                longitude,
+                photoThumbnails: photoThumbnails ?? [],
+            }));
+            mapRef.current?.injectJavaScript(
+                `window.setHazardReports(${JSON.stringify(markers)}); true;`,
+            );
+        }
+    }, [hazardReports, mapReady]);
 
     const handleMapMessage = (event: WebViewMessageEvent) => {
         let message: MapMessage;
@@ -398,6 +493,19 @@ const MapPage = () => {
     const cycleMapStyle = () => {
         const currentIndex = MAP_STYLES.indexOf(mapStyle);
         setMapStyle(MAP_STYLES[(currentIndex + 1) % MAP_STYLES.length]);
+    };
+
+    const reportHazard = () => {
+        const location = userLocation ?? hikeLocation;
+        router.push({
+            pathname: '/hazard_report',
+            params: location
+                ? {
+                      latitude: String(location.latitude),
+                      longitude: String(location.longitude),
+                  }
+                : {},
+        });
     };
 
 
@@ -605,10 +713,25 @@ const MapPage = () => {
                                             : 'Tap to find your position'}
                                     </Text>
                                 </View>
-                                <Text style={styles.locationPanelArrow}>→</Text>
+                                <View style={styles.locationPanelArrow}>
+                                    <Image
+                                        accessibilityIgnoresInvertColors
+                                        source={require('../../assets/images/icons8-arrow-50 (1).png')}
+                                        style={styles.locationPanelArrowIcon}
+                                    />
+                                </View>
                             </Pressable>
                         </>
                     )}
+                    <Pressable
+                        accessibilityLabel="Report a trail hazard"
+                        accessibilityRole="button"
+                        onPress={reportHazard}
+                        style={styles.reportHazardButton}
+                    >
+                        <Text style={styles.reportHazardIcon}>!</Text>
+                        <Text style={styles.reportHazardText}>REPORT</Text>
+                    </Pressable>
 
                 </View>
 
@@ -882,6 +1005,37 @@ const styles = StyleSheet.create({
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 4 },
     },
+    reportHazardButton: {
+        position: 'absolute',
+        right: 16,
+        bottom: 28,
+        width: 72,
+        height: 58,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
+        borderRadius: 16,
+        backgroundColor: '#E97124',
+        elevation: 7,
+        shadowColor: '#000000',
+        shadowOpacity: 0.26,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+    },
+    reportHazardIcon: {
+        color: '#FFFFFF',
+        fontSize: 20,
+        fontWeight: '900',
+        lineHeight: 22,
+    },
+    reportHazardText: {
+        marginTop: 1,
+        color: '#FFFFFF',
+        fontSize: 7,
+        fontWeight: '900',
+        letterSpacing: 0.5,
+    },
     locationStatusIcon: {
         width: 44,
         height: 44,
@@ -931,13 +1085,15 @@ const styles = StyleSheet.create({
     locationPanelArrow: {
         width: 28,
         height: 28,
-        textAlign: 'center',
-        textAlignVertical: 'center',
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: 14,
         backgroundColor: '#EEF2EA',
-        color: '#202820',
-        fontSize: 16,
-        lineHeight: 27,
+    },
+    locationPanelArrowIcon: {
+        width: 13,
+        height: 13,
+        tintColor: '#202820',
     },
     locateText: {
         color: '#202820',

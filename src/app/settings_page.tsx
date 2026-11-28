@@ -74,7 +74,7 @@ const SettingsRow = ({
             ) : (
                 <Image
                     accessibilityElementsHidden
-                    source={require('../../assets/images/tabIcons/icons8-arrow-50.png')}
+                    source={require('../../assets/images/icons8-arrow-50 (1).png')}
                     style={[styles.chevronIcon, { tintColor: '#FFFFFF' }]}
                 />
             )}
@@ -142,7 +142,7 @@ const SettingsPage = () => {
                     </View>
                     <Image
                         accessibilityElementsHidden
-                        source={require('../../assets/images/tabIcons/icons8-arrow-50.png')}
+                        source={require('../../assets/images/icons8-arrow-50 (1).png')}
                         style={[styles.chevronIcon, { tintColor: '#FFFFFF' }]}
                     />
                 </Pressable>

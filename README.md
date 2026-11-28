@@ -37,6 +37,10 @@ Restart Expo after adding the key. It is included in the client app, so follow [
 
 The hike screen uses foreground GPS to identify the current place and record route and distance. Before starting, hikers can optionally enter **From** and **To** details; these are trip notes and do not provide turn-by-turn navigation. While tracking, hikers can take photos that are pinned to their current GPS coordinates on the hike map. Route and photo pins stay in the active screen session and are not saved after leaving it. The native app displays the live marker and route on its map; the web preview uses a map placeholder. It checks existing location permission when opened; use **Locate** or **Start Hike** to request permission when needed. On web, place names use the MapTiler key; without it, the page displays GPS coordinates. Tracking pauses when the app is backgrounded.
 
+### Trail hazard reports
+
+Hikers and tour operators can attach up to three compressed photos, describe a hazard, and pin its location from the trail map or hike session. The form starts at the latest GPS position when available. Reports are saved on the current device and appear as category-colored markers with photo previews on the native map. The project does not currently have a reporting API or shared backend, so reports are not sent to other devices or operators.
+
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
 ## Get a fresh project

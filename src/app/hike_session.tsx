@@ -537,6 +537,18 @@ const HikeSessionPage = () => {
         });
     };
 
+    const reportHazard = () => {
+        router.push({
+            pathname: '/hazard_report',
+            params: lastLocation
+                ? {
+                      latitude: String(lastLocation.latitude),
+                      longitude: String(lastLocation.longitude),
+                  }
+                : {},
+        });
+    };
+
     const openPhotoPin = (photoId: number) => {
         setSelectedPhoto(photoPins.find((photo) => photo.id === photoId) ?? null);
     };
@@ -650,6 +662,34 @@ const HikeSessionPage = () => {
                             onOpenMap={() => setIsMapExpanded(true)}
                             onPhotoPress={openPhotoPin}
                         />
+                        <Pressable
+                            accessibilityLabel="Report a trail hazard"
+                            accessibilityRole="button"
+                            onPress={reportHazard}
+                            style={[
+                                styles.hazardReportAction,
+                                { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                            ]}
+                        >
+                            <View style={styles.hazardReportIcon}>
+                                <Text style={styles.hazardReportIconText}>!</Text>
+                            </View>
+                            <View style={styles.hazardReportCopy}>
+                                <Text style={[styles.hazardReportTitle, { color: colors.foreground }]}>
+                                    REPORT A HAZARD
+                                </Text>
+                                <Text style={[styles.hazardReportSubtitle, { color: colors.secondary }]}>
+                                    {lastLocation
+                                        ? 'Your current GPS location is ready to pin.'
+                                        : 'Add a photo and pin where you spotted it.'}
+                                </Text>
+                            </View>
+                            <Image
+                                accessibilityIgnoresInvertColors
+                                source={require('../../assets/images/icons8-arrow-50 (1).png')}
+                                style={[styles.hazardReportArrow, { tintColor: colors.accent }]}
+                            />
+                        </Pressable>
                     </View>
 
                     <View style={[styles.placeCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -970,6 +1010,14 @@ const HikeSessionPage = () => {
                                     {placeName}
                                 </Text>
                             </View>
+                            <Pressable
+                                accessibilityLabel="Report a trail hazard"
+                                accessibilityRole="button"
+                                onPress={reportHazard}
+                                style={styles.expandedHazardButton}
+                            >
+                                <Text style={styles.expandedHazardButtonText}>!</Text>
+                            </Pressable>
                         </View>
                         <View style={[styles.expandedActivityPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={styles.expandedSignalRow}>
@@ -1412,6 +1460,46 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
         borderRadius: 15,
     },
+    hazardReportAction: {
+        minHeight: 62,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 11,
+        marginTop: 10,
+        paddingHorizontal: 11,
+        borderWidth: 1,
+        borderRadius: 15,
+    },
+    hazardReportIcon: {
+        width: 38,
+        height: 38,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 12,
+        backgroundColor: '#E97124',
+    },
+    hazardReportIconText: {
+        color: '#FFFFFF',
+        fontSize: 20,
+        fontWeight: '900',
+    },
+    hazardReportCopy: {
+        flex: 1,
+    },
+    hazardReportTitle: {
+        fontSize: 9,
+        fontWeight: '900',
+        letterSpacing: 0.6,
+    },
+    hazardReportSubtitle: {
+        marginTop: 3,
+        fontSize: 9,
+        lineHeight: 13,
+    },
+    hazardReportArrow: {
+        width: 15,
+        height: 15,
+    },
     statusCard: {
         padding: 14,
         borderWidth: 1,
@@ -1540,6 +1628,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         borderWidth: 1,
         borderRadius: 14,
+    },
+    expandedHazardButton: {
+        width: 42,
+        height: 42,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
+        borderRadius: 14,
+        backgroundColor: '#E97124',
+    },
+    expandedHazardButtonText: {
+        color: '#FFFFFF',
+        fontSize: 21,
+        fontWeight: '900',
     },
     expandedMapEyebrow: {
         fontSize: 8,

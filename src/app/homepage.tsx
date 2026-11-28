@@ -196,9 +196,11 @@ const Homepage = () => {
                                             <Text style={[styles.homeHeroButtonText, { color: colors.accentText }]}>
                                                 EXPLORE THE GUIDE
                                             </Text>
-                                            <Text style={[styles.homeHeroButtonArrow, { color: '#FFFFFF' }]}>
-                                                →
-                                            </Text>
+                                            <Image
+                                                accessibilityIgnoresInvertColors
+                                                source={require('../../assets/images/icons8-arrow-50 (1).png')}
+                                                style={[styles.homeHeroButtonArrow, { tintColor: '#FFFFFF' }]}
+                                            />
                                         </Pressable>
                                     </View>
                                 </View>
@@ -347,7 +349,11 @@ const Homepage = () => {
                                 <Text style={[styles.startHikeButtonText, { color: colors.accentText }]}>
                                     START HIKING
                                 </Text>
-                                <Text style={[styles.startHikeButtonArrow, { color: '#FFFFFF' }]}>→</Text>
+                                <Image
+                                    accessibilityIgnoresInvertColors
+                                    source={require('../../assets/images/icons8-arrow-50 (1).png')}
+                                    style={[styles.startHikeButtonArrow, { tintColor: '#FFFFFF' }]}
+                                />
                             </Pressable>
 
                             <Pressable
@@ -395,7 +401,16 @@ const Homepage = () => {
                                     <View style={styles.savedDestinationCopy}>
                                         <Text style={[styles.sectionEyebrow, { color: colors.subtle }]}>YOUR NEXT ADVENTURE</Text>
                                         <Text style={[styles.savedDestinationName, { color: colors.foreground }]}>Mount Megatong</Text>
-                                        <Text style={[styles.savedDestinationLink, { color: colors.accent }]}>OPEN TRAIL GUIDE  →</Text>
+                                        <View style={styles.savedDestinationLinkRow}>
+                                            <Text style={[styles.savedDestinationLink, { color: colors.accent }]}>
+                                                OPEN TRAIL GUIDE
+                                            </Text>
+                                            <Image
+                                                accessibilityIgnoresInvertColors
+                                                source={require('../../assets/images/icons8-arrow-50 (1).png')}
+                                                style={[styles.savedDestinationLinkArrow, { tintColor: colors.accent }]}
+                                            />
+                                        </View>
                                     </View>
                                     <Text style={[styles.savedHeart, { color: '#FFFFFF' }]}>♥</Text>
                                 </Pressable>
@@ -793,8 +808,8 @@ const styles = StyleSheet.create({
         letterSpacing: 0.7,
     },
     homeHeroButtonArrow: {
-        fontSize: 17,
-        fontWeight: '800',
+        width: 14,
+        height: 14,
     },
     homeSafetyCard: {
         flexDirection: 'row',
@@ -1185,8 +1200,8 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     startHikeButtonArrow: {
-        fontSize: 16,
-        fontWeight: '800',
+        width: 14,
+        height: 14,
     },
     checklistItem: {
         flexDirection: 'row',
@@ -1241,12 +1256,21 @@ const styles = StyleSheet.create({
         fontSize: 18,
         fontWeight: '700',
     },
-    savedDestinationLink: {
+    savedDestinationLinkRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
         marginTop: 10,
+    },
+    savedDestinationLink: {
         color: '#19F000',
         fontSize: 9,
         fontWeight: '800',
         letterSpacing: 0.8,
+    },
+    savedDestinationLinkArrow: {
+        width: 11,
+        height: 11,
     },
     savedHeart: {
         position: 'absolute',

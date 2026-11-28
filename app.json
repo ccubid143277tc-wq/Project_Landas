@@ -34,6 +34,7 @@
       [
         "expo-image-picker",
         {
+          "photosPermission": "Allow Landas to attach photos to trail photo pins and hazard reports.",
           "cameraPermission": "Allow Landas to take photos and pin them to your hike map.",
           "microphonePermission": false
         }

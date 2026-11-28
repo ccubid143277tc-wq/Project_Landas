@@ -233,7 +233,11 @@ const ProfilePage = () => {
                                 style={[styles.destinationLink, { backgroundColor: colors.surface }]}
                             >
                                 <Text style={[styles.destinationLinkText, { color: colors.secondary }]}>BACK TO HOME</Text>
-                                <Text style={[styles.destinationArrow, { color: colors.accent }]}>→</Text>
+                                <Image
+                                    accessibilityIgnoresInvertColors
+                                    source={require('../../assets/images/icons8-arrow-50 (1).png')}
+                                    style={[styles.destinationArrow, { tintColor: colors.accent }]}
+                                />
                             </Pressable>
                         </View>
 
@@ -589,8 +593,8 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     destinationArrow: {
-        color: '#19F000',
-        fontSize: 17,
+        width: 14,
+        height: 14,
     },
     noteCard: {
         flexDirection: 'row',
