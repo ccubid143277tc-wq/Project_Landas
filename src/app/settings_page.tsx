@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
+import { radius, spacing } from '../constants/designTokens';
 
 type SettingsRowProps = {
     icon: ImageSourcePropType;
@@ -44,7 +45,7 @@ const SettingsRow = ({
             style={({ pressed }) => [styles.settingsRow, pressed && styles.rowPressed, disabled && styles.rowDisabled]}
         >
             <View style={[styles.rowIconWrap, { backgroundColor: colors.accentSoft }]}>
-                <Image source={icon} style={[styles.rowIcon, { tintColor: '#FFFFFF' }]} />
+                <Image source={icon} style={[styles.rowIcon, { tintColor: colors.accent }]} />
             </View>
             <View style={styles.rowCopy}>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>{label}</Text>
@@ -75,7 +76,7 @@ const SettingsRow = ({
                 <Image
                     accessibilityElementsHidden
                     source={require('../../assets/images/icons8-arrow-50 (1).png')}
-                    style={[styles.chevronIcon, { tintColor: '#FFFFFF' }]}
+                    style={[styles.chevronIcon, { tintColor: colors.muted }]}
                 />
             )}
         </Pressable>
@@ -86,7 +87,7 @@ const SettingsPage = () => {
     const { mode, colors, isSaving, toggleTheme } = useTheme();
 
     return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
         <View style={[styles.page, { backgroundColor: colors.background }]}>
             <View style={[styles.header, { borderBottomColor: colors.border }]}>
                 <Pressable
@@ -98,7 +99,7 @@ const SettingsPage = () => {
                         { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
                     ]}
                 >
-                    <Text style={[styles.backArrow, { color: '#FFFFFF' }]}>‹</Text>
+                    <Text style={[styles.backArrow, { color: colors.foreground }]}>‹</Text>
                 </Pressable>
                 <View style={styles.headerCopy}>
                     <Text style={[styles.headerTitle, { color: colors.foreground }]}>SETTINGS</Text>
@@ -132,7 +133,7 @@ const SettingsPage = () => {
                     <View style={[styles.profileAvatar, { backgroundColor: colors.accentSoft }]}>
                         <Image
                             source={require('../../assets/images/tabIcons/icons8-user-96.png')}
-                            style={[styles.profileIcon, { tintColor: '#FFFFFF' }]}
+                            style={[styles.profileIcon, { tintColor: colors.accent }]}
                         />
                     </View>
                     <View style={styles.profileCopy}>
@@ -143,7 +144,7 @@ const SettingsPage = () => {
                     <Image
                         accessibilityElementsHidden
                         source={require('../../assets/images/icons8-arrow-50 (1).png')}
-                        style={[styles.chevronIcon, { tintColor: '#FFFFFF' }]}
+                        style={[styles.chevronIcon, { tintColor: colors.muted }]}
                     />
                 </Pressable>
 
@@ -274,8 +275,8 @@ const styles = StyleSheet.create({
         borderBottomColor: '#252B25',
     },
     backButton: {
-        width: 40,
-        height: 40,
+        width: 48,
+        height: 48,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
         width: 36,
     },
     scrollContent: {
-        paddingHorizontal: 20,
+        paddingHorizontal: spacing.screen,
         paddingBottom: 38,
     },
     intro: {
@@ -343,7 +344,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         borderWidth: 1,
         borderColor: '#2A3428',
-        borderRadius: 20,
+        borderRadius: radius.card,
         backgroundColor: '#121812',
     },
     profileAvatar: {
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
         height: 50,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 16,
+        borderRadius: radius.control,
         backgroundColor: '#1C2A19',
     },
     profileIcon: {
@@ -396,11 +397,11 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         borderWidth: 1,
         borderColor: '#252D25',
-        borderRadius: 20,
+        borderRadius: radius.card,
         backgroundColor: '#101310',
     },
     settingsRow: {
-        minHeight: 78,
+        minHeight: 80,
         flexDirection: 'row',
         alignItems: 'center',
         paddingVertical: 12,
@@ -412,11 +413,11 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     rowIconWrap: {
-        width: 42,
-        height: 42,
+        width: 44,
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 14,
+        borderRadius: radius.control,
         backgroundColor: '#192119',
     },
     rowIcon: {

@@ -1,7 +1,7 @@
 import { Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import {
@@ -14,6 +14,7 @@ import {
     View,
 } from 'react-native';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
+import AppTabBar from '../components/AppTabBar';
 
 void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({
@@ -255,6 +256,7 @@ const LaunchAnimation = ({ onComplete }: { onComplete: () => void }) => {
 
 const RootNavigator = () => {
     const { colors, isReady } = useTheme();
+    const pathname = usePathname();
     const [showLaunch, setShowLaunch] = useState(true);
     const [fontsLoaded] = useFonts({ Poppins_700Bold });
     const launchReady = isReady && fontsLoaded;
@@ -276,7 +278,9 @@ const RootNavigator = () => {
                     contentStyle: { backgroundColor: colors.background },
                     headerShown: false,
                 }}
+                style={{ flex: 1 }}
             />
+            {!showLaunch && pathname !== '/hazard_report' ? <AppTabBar /> : null}
             {showLaunch ? (
                 <LaunchAnimation
                     onComplete={() => {

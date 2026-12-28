@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
+import { radius, spacing } from '../constants/designTokens';
 
 const ProfilePage = () => {
     const { colors } = useTheme();
@@ -48,7 +49,7 @@ const ProfilePage = () => {
     };
 
     return (
-        <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+        <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={styles.keyboardAvoidingView}
@@ -249,33 +250,7 @@ const ProfilePage = () => {
                         </View>
                     </ScrollView>
 
-                    <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <Pressable
-                            accessibilityLabel="Go to home"
-                            accessibilityRole="button"
-                            onPress={() => router.replace('/homepage')}
-                            style={styles.bottomNavButton}
-                        >
-                            <View style={styles.bottomNavIconWrap}>
-                                <Image
-                                    source={require('../../assets/images/tabIcons/icons8-home-24.png')}
-                                    style={[styles.bottomNavIcon, { tintColor: colors.subtle }]}
-                                />
-                            </View>
-                            <Text style={[styles.bottomNavLabel, { color: colors.subtle }]}>HOME</Text>
-                        </Pressable>
-                        <View style={[styles.bottomNavButton, styles.selectedBottomNavButton, { backgroundColor: colors.accentSoft }]}>
-                            <View style={styles.bottomNavIconWrap}>
-                                <Image
-                                    source={require('../../assets/images/tabIcons/icons8-user-96.png')}
-                                    style={[styles.bottomNavIcon, { tintColor: colors.accent }]}
-                                />
-                            </View>
-                            <Text style={[styles.bottomNavLabel, styles.selectedBottomNavLabel, { color: colors.accent }]}>
-                                PROFILE
-                            </Text>
-                        </View>
-                    </View>
+
                 </View>
             </KeyboardAvoidingView>
         </SafeAreaView>
@@ -331,22 +306,22 @@ const styles = StyleSheet.create({
         width: 36,
     },
     scrollContent: {
-        paddingBottom: 24,
+        paddingBottom: spacing.card,
     },
     cover: {
         height: 220,
         marginHorizontal: 16,
         marginTop: 14,
         overflow: 'hidden',
-        borderRadius: 24,
+        borderRadius: radius.hero,
         backgroundColor: '#171C17',
     },
     coverImage: {
-        borderRadius: 24,
+        borderRadius: radius.hero,
     },
     coverGradient: {
         ...StyleSheet.absoluteFill,
-        borderRadius: 24,
+        borderRadius: radius.hero,
     },
     coverTag: {
         position: 'absolute',
@@ -449,7 +424,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 15,
         borderWidth: 1,
         borderColor: '#252B25',
-        borderRadius: 18,
+        borderRadius: radius.card,
         backgroundColor: '#111411',
     },
     detailRow: {
@@ -549,7 +524,7 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: '#272D27',
-        borderRadius: 19,
+        borderRadius: radius.card,
         backgroundColor: '#111411',
     },
     destinationBackground: {
@@ -619,54 +594,5 @@ const styles = StyleSheet.create({
         fontSize: 9,
         lineHeight: 14,
     },
-    bottomBar: {
-        minHeight: 72,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        marginHorizontal: 16,
-        marginBottom: 8,
-        paddingHorizontal: 8,
-        paddingVertical: 7,
-        borderWidth: 1,
-        borderRadius: 26,
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.22,
-        shadowRadius: 14,
-        elevation: 10,
-    },
-    bottomNavButton: {
-        minHeight: 56,
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 3,
-        paddingVertical: 5,
-        borderRadius: 18,
-    },
-    selectedBottomNavButton: {
-        flex: 1,
-    },
-    bottomNavIconWrap: {
-        width: 25,
-        height: 25,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    bottomNavIcon: {
-        width: 19,
-        height: 19,
-        resizeMode: 'contain',
-    },
-    bottomNavLabel: {
-        fontSize: 8,
-        fontWeight: '600',
-        letterSpacing: 0.5,
-        textAlign: 'center',
-    },
-    selectedBottomNavLabel: {
-        fontWeight: '700',
-    },
+
 });

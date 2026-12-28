@@ -74,7 +74,7 @@ type ThemeProviderProps = {
 };
 
 export const ThemeProvider = ({ children }: ThemeProviderProps) => {
-    const [mode, setMode] = useState<ThemeMode>('dark');
+    const [mode, setMode] = useState<ThemeMode>('light');
     const [isReady, setIsReady] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -91,7 +91,7 @@ export const ThemeProvider = ({ children }: ThemeProviderProps) => {
                     setMode(savedMode);
                     applyNativeColorScheme(savedMode);
                 } else {
-                    applyNativeColorScheme('dark');
+                    applyNativeColorScheme('light');
                 }
             })
             .catch((error: unknown) => {

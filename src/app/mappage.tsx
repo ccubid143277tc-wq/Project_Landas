@@ -19,6 +19,7 @@ import WebView, {
     type WebViewProps,
 } from 'react-native-webview';
 import { SATELLITE_SOURCE } from '../constants/mapImagery';
+import { radius, spacing } from '../constants/designTokens';
 import { useTheme } from '../contexts/ThemeContext';
 import {
     loadTrailHazardReports,
@@ -264,6 +265,7 @@ const mapHtmlTemplate = `<!DOCTYPE html>
 type MapMessage = {
     type: 'ready' | 'map-error' | 'photo-selected';
     photoId?: number;
+    message?: string;
 };
 
 const MapPage = () => {
@@ -326,6 +328,9 @@ const MapPage = () => {
     );
     const mapRef = useRef<WebView<WebViewProps>>(null);
     const [mapReady, setMapReady] = useState(false);
+    const [mapError, setMapError] = useState(false);
+    const [isLocating, setIsLocating] = useState(false);
+    const [locationMessage, setLocationMessage] = useState('');
     const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
     const [terrainEnabled, setTerrainEnabled] = useState(true);
     const [userLocation, setUserLocation] = useState<Location.LocationObjectCoords | null>(null);
@@ -425,7 +430,9 @@ const MapPage = () => {
 
         if (message.type === 'ready') {
             setMapReady(true);
+            setMapError(false);
         } else if (message.type === 'map-error') {
+            setMapError(true);
         } else if (message.type === 'photo-selected' && Number.isInteger(message.photoId)) {
             const photo = photoPins.find((item) => item.id === message.photoId);
             if (photo) {
@@ -445,13 +452,12 @@ const MapPage = () => {
     };
 
     const showMyLocation = async () => {
+        setIsLocating(true);
+        setLocationMessage('Requesting location access…');
         try {
             const permission = await Location.requestForegroundPermissionsAsync();
             if (permission.status !== 'granted') {
-                Alert.alert(
-                    'Location permission needed',
-                    'Allow location access to show your position on the map.',
-                );
+                setLocationMessage('Location access is off. You can still browse the summit map.');
                 return;
             }
 
@@ -459,20 +465,19 @@ const MapPage = () => {
                 accuracy: Location.Accuracy.Balanced,
             });
             setUserLocation(currentPosition.coords);
+            setLocationMessage('Your current location is shown on the map.');
 
             if (Platform.OS === 'web') {
                 await openMap(currentPosition.coords.latitude, currentPosition.coords.longitude);
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Your current location is unavailable.';
+            setLocationMessage('Could not get a location fix. Check device location services and try again.');
             Alert.alert('Unable to get location', message);
+        } finally {
+            setIsLocating(false);
         }
     };
-
-    const handleZoom = (delta: number) => {
-        mapRef.current?.injectJavaScript(`window.zoomMap(${delta}); true;`);
-    };
-
 
     const handleCenter = () => {
         const location = userLocation ?? hikeLocation;
@@ -495,6 +500,12 @@ const MapPage = () => {
         setMapStyle(MAP_STYLES[(currentIndex + 1) % MAP_STYLES.length]);
     };
 
+    const retryMap = () => {
+        setMapError(false);
+        setMapReady(false);
+        mapRef.current?.reload();
+    };
+
     const reportHazard = () => {
         const location = userLocation ?? hikeLocation;
         router.push({
@@ -510,7 +521,7 @@ const MapPage = () => {
 
 
     return (
-        <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+        <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
             <View style={[styles.page, { backgroundColor: colors.background }]}>
                 <View style={[
                     styles.header,
@@ -626,12 +637,56 @@ const MapPage = () => {
                             allowFileAccess={false}
                             domStorageEnabled
                             javaScriptEnabled
+                            onError={() => setMapError(true)}
+                            onHttpError={() => setMapError(true)}
                             onMessage={handleMapMessage}
                             originWhitelist={['*']}
                             source={{ html: mapHtml, baseUrl: 'https://landas.app' }}
                             style={styles.map}
                         />
                     )}
+
+                    {Platform.OS !== 'web' && (
+                        <View
+                            accessibilityLiveRegion="polite"
+                            style={[styles.mapStatus, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        >
+                            <View
+                                style={[
+                                    styles.mapStatusDot,
+                                    { backgroundColor: mapError ? '#B42318' : mapReady ? colors.accent : '#B7791F' },
+                                ]}
+                            />
+                            <Text style={[styles.mapStatusText, { color: colors.foreground }]}>
+                                {mapError ? 'MAP DATA UNAVAILABLE' : mapReady ? 'MAP READY' : 'LOADING MAP'}
+                            </Text>
+                        </View>
+                    )}
+                    {locationMessage ? (
+                        <View
+                            accessibilityLiveRegion="polite"
+                            style={[styles.locationMessage, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        >
+                            <Text style={[styles.locationMessageText, { color: colors.secondary }]}>{locationMessage}</Text>
+                        </View>
+                    ) : null}
+                    {mapError && Platform.OS !== 'web' ? (
+                        <View
+                            accessibilityLiveRegion="polite"
+                            style={[styles.mapOfflineCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        >
+                            <Text style={[styles.mapOfflineTitle, { color: colors.foreground }]}>Map data is unavailable</Text>
+                            <Text style={[styles.mapOfflineBody, { color: colors.secondary }]}>Check your connection and retry, or open a topographic map outside Landas.</Text>
+                            <View style={styles.mapOfflineActions}>
+                                <Pressable accessibilityRole="button" onPress={retryMap} style={[styles.mapOfflineButton, { backgroundColor: colors.accent }]}>
+                                    <Text style={[styles.mapOfflineButtonText, { color: colors.accentText }]}>RETRY</Text>
+                                </Pressable>
+                                <Pressable accessibilityRole="button" onPress={() => void openMap()} style={[styles.mapOfflineButton, { backgroundColor: colors.elevatedSurface, borderColor: colors.border }]}>
+                                    <Text style={[styles.mapOfflineButtonText, { color: colors.foreground }]}>OPEN MAP</Text>
+                                </Pressable>
+                            </View>
+                        </View>
+                    ) : null}
 
                     {Platform.OS !== 'web' && (
                         <>
@@ -643,84 +698,55 @@ const MapPage = () => {
                                     onPress={cycleMapStyle}
                                     style={styles.layerButton}
                                 >
-                                    <Text style={styles.layerButtonText}>
-                                        {MAP_STYLE_LABELS[mapStyle]}
+                                    <Image
+                                        source={require('../../assets/images/tabIcons/icons8-paper-map-50.png')}
+                                        style={styles.mapControlIcon}
+                                    />
+                                    <View style={styles.mapControlBadge}>
+                                        <Text style={styles.mapControlBadgeText}>2</Text>
+                                    </View>
+                                </Pressable>
+                                <Pressable
+                                    accessibilityLabel={
+                                        terrainEnabled ? 'Switch to flat 2D map' : 'Switch to 3D terrain'
+                                    }
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: terrainEnabled }}
+                                    onPress={() => setTerrainEnabled(!terrainEnabled)}
+                                    style={styles.mapControlButton}
+                                >
+                                    <Text style={styles.mapModeText}>
+                                        {terrainEnabled ? '3D' : '2D'}
                                     </Text>
                                 </Pressable>
-                                <View style={styles.modeSwitch}>
-                                    <Pressable
-                                        accessibilityLabel="Switch to flat 2D map"
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected: !terrainEnabled }}
-                                        onPress={() => setTerrainEnabled(false)}
-                                        style={[styles.modeOption, !terrainEnabled && styles.activeModeButton]}
-                                    >
-                                        <Text style={[styles.modeButtonText, !terrainEnabled && styles.activeModeText]}>
-                                            2D
-                                        </Text>
-                                    </Pressable>
-                                    <Pressable
-                                        accessibilityLabel="Switch to 3D terrain"
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected: terrainEnabled }}
-                                        onPress={() => setTerrainEnabled(true)}
-                                        style={[styles.modeOption, terrainEnabled && styles.activeModeButton]}
-                                    >
-                                        <Text style={[styles.modeButtonText, terrainEnabled && styles.activeModeText]}>
-                                            3D
-                                        </Text>
-                                    </Pressable>
-                                </View>
                                 <Pressable
-                                    accessibilityLabel="Zoom in"
+                                    accessibilityLabel={isLocating ? 'Finding your location' : 'Show my current location'}
                                     accessibilityRole="button"
-                                    onPress={() => handleZoom(1)}
-                                    style={styles.zoomButton}
+                                    disabled={isLocating}
+                                    onPress={showMyLocation}
+                                    style={[styles.mapControlButton, isLocating && styles.disabledControl]}
                                 >
-                                    <Text style={styles.zoomButtonText}>+</Text>
+                                    <Image
+                                        source={require('../../assets/images/tabIcons/icons8-location-50.png')}
+                                        style={styles.mapControlIcon}
+                                    />
                                 </Pressable>
                                 <Pressable
-                                    accessibilityLabel="Zoom out"
+                                    accessibilityLabel={
+                                        userLocation || hikeLocation
+                                            ? 'Center map on your current location'
+                                            : 'Center map on Mount Megatong'
+                                    }
                                     accessibilityRole="button"
-                                    onPress={() => handleZoom(-1)}
-                                    style={styles.zoomButton}
+                                    onPress={handleCenter}
+                                    style={styles.mapControlButton}
                                 >
-                                    <Text style={styles.zoomButtonText}>−</Text>
+                                    <Image
+                                        source={require('../../assets/images/tabIcons/icons8-trail-50.png')}
+                                        style={styles.mapControlIcon}
+                                    />
                                 </Pressable>
                             </View>
-                            <Pressable
-                                accessibilityLabel="Show my current location"
-                                accessibilityRole="button"
-                                onPress={showMyLocation}
-                                style={styles.locateButton}
-                            >
-                                <View style={styles.locationStatusIcon}>
-                                    <View style={styles.locationStatusDot} />
-                                    <Text style={styles.locateIcon}>◎</Text>
-                                </View>
-                                <View style={styles.locationPanelCopy}>
-                                    <Text style={styles.locationPanelEyebrow}>MY LOCATION</Text>
-                                    <Text numberOfLines={1} style={styles.locationPanelTitle}>
-                                        {userLocation
-                                            ? 'Position found'
-                                            : hikeLocation
-                                                ? 'Hike position ready'
-                                                : 'Location unavailable'}
-                                    </Text>
-                                    <Text numberOfLines={1} style={styles.locationPanelSubtitle}>
-                                        {(userLocation ?? hikeLocation)
-                                            ? `${(userLocation ?? hikeLocation)?.latitude.toFixed(5)}, ${(userLocation ?? hikeLocation)?.longitude.toFixed(5)}`
-                                            : 'Tap to find your position'}
-                                    </Text>
-                                </View>
-                                <View style={styles.locationPanelArrow}>
-                                    <Image
-                                        accessibilityIgnoresInvertColors
-                                        source={require('../../assets/images/icons8-arrow-50 (1).png')}
-                                        style={styles.locationPanelArrowIcon}
-                                    />
-                                </View>
-                            </Pressable>
                         </>
                     )}
                     <Pressable
@@ -903,22 +929,109 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderRadius: 8,
     },
+    mapStatus: {
+        position: 'absolute',
+        top: 84,
+        left: 16,
+        zIndex: 35,
+        minHeight: 38,
+        maxWidth: 205,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderRadius: radius.control,
+        elevation: 4,
+    },
+    mapStatusDot: {
+        width: 8,
+        height: 8,
+        borderRadius: radius.pill,
+    },
+    mapStatusText: {
+        flexShrink: 1,
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.35,
+    },
+    locationMessage: {
+        position: 'absolute',
+        top: 130,
+        left: 16,
+        zIndex: 35,
+        maxWidth: 220,
+        paddingHorizontal: 11,
+        paddingVertical: 9,
+        borderWidth: 1,
+        borderRadius: radius.control,
+        elevation: 4,
+    },
+    locationMessageText: {
+        fontSize: 11,
+        lineHeight: 15,
+    },
+    mapOfflineCard: {
+        position: 'absolute',
+        right: 14,
+        bottom: 96,
+        left: 14,
+        zIndex: 45,
+        padding: spacing.card,
+        borderWidth: 1,
+        borderRadius: radius.card,
+        elevation: 8,
+    },
+    mapOfflineTitle: {
+        fontSize: 16,
+        fontWeight: '800',
+    },
+    mapOfflineBody: {
+        marginTop: 5,
+        fontSize: 12,
+        lineHeight: 17,
+    },
+    mapOfflineActions: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 12,
+    },
+    mapOfflineButton: {
+        flex: 1,
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 8,
+        borderWidth: 1,
+        borderColor: 'transparent',
+        borderRadius: radius.control,
+    },
+    mapOfflineButtonText: {
+        fontSize: 10,
+        fontWeight: '800',
+        letterSpacing: 0.35,
+    },
+    disabledControl: {
+        opacity: 0.65,
+    },
     mapControls: {
         position: 'absolute',
         top: 84,
         right: 16,
+        zIndex: 40,
         alignItems: 'center',
-        gap: 7,
+        gap: 8,
+        elevation: 10,
     },
     layerButton: {
-        minWidth: 58,
-        height: 34,
+        position: 'relative',
+        width: 48,
+        height: 48,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: 12,
         borderWidth: 1,
         borderColor: '#D5D9D2',
-        borderRadius: 11,
+        borderRadius: 24,
         backgroundColor: '#FFFFFF',
         elevation: 3,
         shadowColor: '#000000',
@@ -926,20 +1039,14 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 2 },
     },
-    layerButtonText: {
-        color: '#202820',
-        fontSize: 10,
-        fontWeight: '900',
-        letterSpacing: 0.5,
-    },
-    modeSwitch: {
-        flexDirection: 'row',
+    mapControlButton: {
+        width: 48,
+        height: 48,
         alignItems: 'center',
-        gap: 3,
-        padding: 3,
+        justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#D5D9D2',
-        borderRadius: 13,
+        borderRadius: 24,
         backgroundColor: '#FFFFFF',
         elevation: 3,
         shadowColor: '#000000',
@@ -947,63 +1054,34 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 2 },
     },
-    modeOption: {
-        width: 42,
-        height: 33,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 10,
+    mapControlIcon: {
+        width: 23,
+        height: 23,
+        resizeMode: 'contain',
+        tintColor: '#202820',
     },
-    activeModeButton: {
-        backgroundColor: '#172216',
-    },
-    modeButtonText: {
-        color: '#273027',
-        fontSize: 11,
-        fontWeight: '900',
-    },
-    activeModeText: {
-        color: '#19F000',
-    },
-    zoomButton: {
-        width: 43,
-        height: 43,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#D5D9D2',
-        borderRadius: 22,
-        backgroundColor: '#FFFFFF',
-        elevation: 3,
-        shadowColor: '#000000',
-        shadowOpacity: 0.18,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 2 },
-    },
-    zoomButtonText: {
-        color: '#182018',
-        fontSize: 24,
-        fontWeight: '400',
-        lineHeight: 28,
-    },
-    locateButton: {
+    mapControlBadge: {
         position: 'absolute',
-        bottom: 20,
-        left: 16,
-        width: 244,
-        height: 72,
-        flexDirection: 'row',
+        top: -2,
+        right: -2,
+        width: 18,
+        height: 18,
         alignItems: 'center',
-        paddingHorizontal: 10,
+        justifyContent: 'center',
         borderWidth: 1,
-        borderColor: 'rgba(213,217,210,0.96)',
-        borderRadius: 18,
-        backgroundColor: 'rgba(255,255,255,0.96)',
-        elevation: 6,
-        shadowColor: '#000000',
-        shadowOpacity: 0.24,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
+        borderColor: '#FFFFFF',
+        borderRadius: 9,
+        backgroundColor: '#202820',
+    },
+    mapControlBadgeText: {
+        color: '#FFFFFF',
+        fontSize: 9,
+        fontWeight: '900',
+    },
+    mapModeText: {
+        color: '#182018',
+        fontSize: 13,
+        fontWeight: '900',
     },
     reportHazardButton: {
         position: 'absolute',
@@ -1035,71 +1113,6 @@ const styles = StyleSheet.create({
         fontSize: 7,
         fontWeight: '900',
         letterSpacing: 0.5,
-    },
-    locationStatusIcon: {
-        width: 44,
-        height: 44,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 14,
-        backgroundColor: '#172216',
-    },
-    locationStatusDot: {
-        position: 'absolute',
-        top: 7,
-        right: 7,
-        width: 7,
-        height: 7,
-        borderWidth: 1.5,
-        borderColor: '#FFFFFF',
-        borderRadius: 4,
-        backgroundColor: '#19F000',
-    },
-    locateIcon: {
-        color: '#FFFFFF',
-        fontSize: 20,
-        lineHeight: 24,
-    },
-    locationPanelCopy: {
-        flex: 1,
-        marginHorizontal: 10,
-    },
-    locationPanelEyebrow: {
-        color: '#198A0C',
-        fontSize: 8,
-        fontWeight: '900',
-        letterSpacing: 1,
-    },
-    locationPanelTitle: {
-        marginTop: 3,
-        color: '#182018',
-        fontSize: 12,
-        fontWeight: '800',
-    },
-    locationPanelSubtitle: {
-        marginTop: 2,
-        color: '#747D72',
-        fontSize: 8,
-        lineHeight: 11,
-    },
-    locationPanelArrow: {
-        width: 28,
-        height: 28,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 14,
-        backgroundColor: '#EEF2EA',
-    },
-    locationPanelArrowIcon: {
-        width: 13,
-        height: 13,
-        tintColor: '#202820',
-    },
-    locateText: {
-        color: '#202820',
-        fontSize: 8,
-        fontWeight: '900',
-        letterSpacing: 0.6,
     },
     mapAttribution: {
         marginTop: 6,

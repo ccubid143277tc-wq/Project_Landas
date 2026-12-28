@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import HikeMapPreview from '../components/HikeMapPreview';
 import { MAPTILER_API_KEY } from '../constants/mapImagery';
 import { useTheme } from '../contexts/ThemeContext';
+import { radius, spacing } from '../constants/designTokens';
 
 type HikePhase = 'ready' | 'tracking' | 'paused' | 'complete';
 type HikeRoutePoint = { latitude: number; longitude: number };
@@ -111,6 +112,7 @@ const HikeSessionPage = () => {
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const [distanceMeters, setDistanceMeters] = useState(0);
     const [lastLocation, setLastLocation] = useState<Location.LocationObjectCoords | null>(null);
+    const [lastGpsUpdateAt, setLastGpsUpdateAt] = useState<number | null>(null);
     const [routePoints, setRoutePoints] = useState<HikeRoutePoint[]>([]);
     const [photoPins, setPhotoPins] = useState<HikePhotoPin[]>([]);
     const [selectedPhoto, setSelectedPhoto] = useState<HikePhotoPin | null>(null);
@@ -185,6 +187,7 @@ const HikeSessionPage = () => {
                 }
 
                 setLastLocation(current.coords);
+                setLastGpsUpdateAt(Date.now());
                 await updatePlaceFromCoords(current.coords, true);
             } catch {
                 if (isCurrent) {
@@ -242,6 +245,7 @@ const HikeSessionPage = () => {
 
         const coords = location.coords;
         setLastLocation(coords);
+        setLastGpsUpdateAt(Date.now());
 
         if (coords.accuracy !== null && coords.accuracy > 50) {
             setStatusMessage('GPS signal is weak. Distance may update slowly.');
@@ -325,6 +329,7 @@ const HikeSessionPage = () => {
                 accuracy: Location.Accuracy.Balanced,
             });
             setLastLocation(current.coords);
+            setLastGpsUpdateAt(Date.now());
             await updatePlaceFromCoords(current.coords, true);
         } catch {
             setPlaceName('Current place unavailable');
@@ -343,6 +348,7 @@ const HikeSessionPage = () => {
                 accuracy: Location.Accuracy.High,
             });
             setLastLocation(currentPosition.coords);
+            setLastGpsUpdateAt(Date.now());
 
             const permission = await ImagePicker.requestCameraPermissionsAsync();
             if (!permission.granted) {
@@ -444,6 +450,7 @@ const HikeSessionPage = () => {
 
             setElapsedSeconds(0);
             setDistanceMeters(0);
+            setLastGpsUpdateAt(null);
             setRoutePoints([]);
             previousLocation.current = null;
 
@@ -476,6 +483,7 @@ const HikeSessionPage = () => {
 
         setIsStarting(true);
         setStatusMessage('Reconnecting to GPS...');
+        setLastGpsUpdateAt(null);
         previousLocation.current = null;
 
         try {
@@ -511,6 +519,7 @@ const HikeSessionPage = () => {
         previousLocation.current = null;
         setElapsedSeconds(0);
         setDistanceMeters(0);
+        setLastGpsUpdateAt(null);
         setRoutePoints([]);
         setPhotoPins([]);
         photoPinId.current = 0;
@@ -554,6 +563,8 @@ const HikeSessionPage = () => {
     };
 
     const gpsAccuracy = lastLocation?.accuracy;
+    const gpsIsStale =
+        phase === 'tracking' && lastGpsUpdateAt !== null && Date.now() - lastGpsUpdateAt > 15_000;
     const gpsAccuracyLabel =
         gpsAccuracy == null
             ? phase === 'ready'
@@ -561,26 +572,35 @@ const HikeSessionPage = () => {
                 : 'Searching'
             : `${Math.round(gpsAccuracy)} m`;
     const gpsSignalLabel =
-        gpsAccuracy == null
-            ? 'NO SIGNAL'
-            : gpsAccuracy <= 10
+        gpsIsStale
+            ? 'SIGNAL LOST'
+            : gpsAccuracy == null
+                ? phase === 'ready' ? 'NOT STARTED' : 'SEARCHING'
+                : gpsAccuracy <= 10
                 ? 'STRONG SIGNAL'
                 : gpsAccuracy <= 30
                     ? 'GOOD SIGNAL'
                     : 'WEAK SIGNAL';
     const gpsSignalColor =
-        gpsAccuracy == null
-            ? colors.muted
-            : gpsAccuracy <= 10
+        gpsIsStale
+            ? '#B42318'
+            : gpsAccuracy == null
+                ? colors.muted
+                : gpsAccuracy <= 10
                 ? colors.accent
                 : gpsAccuracy <= 30
                     ? '#D8B64C'
                     : '#E27C5B';
     const gpsSignalStrength =
-        gpsAccuracy == null ? 0 : gpsAccuracy <= 10 ? 4 : gpsAccuracy <= 30 ? 3 : 1;
+        gpsIsStale || gpsAccuracy == null ? 0 : gpsAccuracy <= 10 ? 4 : gpsAccuracy <= 30 ? 3 : 1;
+    const trackingMessage = gpsIsStale
+        ? 'GPS updates stopped. Move to an open area, check location access, then pause and resume tracking.'
+        : phase === 'tracking' && gpsAccuracy == null
+            ? 'Waiting for the first GPS fix. Move to an open area with a clear view of the sky.'
+            : statusMessage;
 
     return (
-        <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+        <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
             <View style={[styles.page, { backgroundColor: colors.background }]}>
                 <View style={[styles.header, { borderBottomColor: colors.border }]}>
                     <Pressable
@@ -624,7 +644,7 @@ const HikeSessionPage = () => {
                             </View>
                             <Text style={[styles.heroActivityType, { color: colors.muted }]}>HIKING</Text>
                         </View>
-                        <Text style={[styles.trackingHeroMessage, { color: colors.secondary }]}>{statusMessage}</Text>
+                        <Text accessibilityLiveRegion="polite" style={[styles.trackingHeroMessage, { color: colors.secondary }]}>{trackingMessage}</Text>
                         <View style={[styles.metricsCard, { backgroundColor: colors.elevatedSurface }]}>
                             <View style={styles.metric}>
                                 <Text style={[styles.metricLabel, { color: colors.muted }]}>TIME</Text>
@@ -855,15 +875,22 @@ const HikeSessionPage = () => {
                         <View style={styles.gpsCopy}>
                             <Text style={[styles.gpsTitle, { color: colors.foreground }]}>GPS ACCURACY</Text>
                             <Text style={[styles.gpsSubtitle, { color: colors.secondary }]}>
-                                {gpsAccuracy == null ? 'Waiting for a location fix' : 'Current location estimate'}
+                                {gpsIsStale
+                                    ? 'No recent updates. Move outdoors and resume tracking.'
+                                    : gpsAccuracy == null
+                                        ? phase === 'ready' ? 'Start a hike to request GPS access.' : 'Waiting for the first location fix.'
+                                        : gpsAccuracy > 30 ? 'Weak GPS. Move to a more open area.' : 'Current location estimate'}
                             </Text>
                         </View>
-                        <Text style={[styles.gpsValue, { color: colors.accent }]}>{gpsAccuracyLabel}</Text>
+                        <View style={styles.gpsValueWrap} accessibilityLabel={`${gpsSignalLabel}, accuracy ${gpsAccuracyLabel}`}>
+                            <Text style={[styles.gpsSignalStatus, { color: gpsSignalColor }]}>{gpsSignalLabel}</Text>
+                            <Text style={[styles.gpsValue, { color: colors.foreground }]}>{gpsAccuracyLabel}</Text>
+                        </View>
                     </View>
 
                     <View style={[styles.noticeCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <Text style={[styles.noticeBody, { color: colors.secondary }]}>
-                            The route and trail conditions are not verified. Confirm your route with a local guide and share your plans with someone.
+                            Landas does not provide live trail or weather reports. Confirm route details and current conditions with a local guide before leaving, and share your plan with someone. GPS recording may continue without map tiles, but nearby place names and map imagery need a data connection.
                         </Text>
                     </View>
                 </ScrollView>
@@ -1173,15 +1200,15 @@ const styles = StyleSheet.create({
         letterSpacing: 0.7,
     },
     content: {
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 18,
+        paddingHorizontal: spacing.screen,
+        paddingTop: spacing.card,
+        paddingBottom: spacing.card,
         gap: 12,
     },
     trackingHero: {
         padding: 16,
         borderWidth: 1,
-        borderRadius: 20,
+        borderRadius: radius.card,
         gap: 12,
         elevation: 3,
         shadowColor: '#000000',
@@ -1224,7 +1251,7 @@ const styles = StyleSheet.create({
         padding: 15,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: radius.card,
         backgroundColor: '#101310',
     },
     placeCopy: {
@@ -1248,7 +1275,7 @@ const styles = StyleSheet.create({
         padding: 16,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: radius.card,
         backgroundColor: '#101310',
         gap: 12,
     },
@@ -1312,7 +1339,7 @@ const styles = StyleSheet.create({
         padding: 16,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 18,
+        borderRadius: radius.card,
         backgroundColor: '#101310',
         gap: 10,
     },
@@ -1430,7 +1457,7 @@ const styles = StyleSheet.create({
         padding: 14,
         borderWidth: 1,
         borderColor: '#293229',
-        borderRadius: 20,
+        borderRadius: radius.card,
         backgroundColor: '#101310',
     },
     mapPanelHeading: {
@@ -1576,7 +1603,19 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     gpsSubtitle: {
-        fontSize: 10,
+        fontSize: 11,
+        lineHeight: 16,
+    },
+    gpsValueWrap: {
+        alignItems: 'flex-end',
+        gap: 4,
+        marginLeft: 8,
+    },
+    gpsSignalStatus: {
+        fontSize: 9,
+        fontWeight: '900',
+        letterSpacing: 0.25,
+        textAlign: 'right',
     },
     gpsValue: {
         fontSize: 14,

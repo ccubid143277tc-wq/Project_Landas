@@ -8,10 +8,12 @@ import {
     ScrollView,
     StyleSheet,
     Text,
+    TextInput,
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
+import { radius, spacing, typeScale } from '../constants/designTokens';
 
 type HomeTab = 'Home' | 'Trail Guide' | 'Saved';
 
@@ -27,13 +29,14 @@ const HOME_NAV_ICONS = {
 const Homepage = () => {
     const [activeTab, setActiveTab] = useState<HomeTab>('Home');
     const [isSaved, setIsSaved] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     const { colors } = useTheme();
 
     const showHome = activeTab === 'Home';
     const showGuide = activeTab === 'Trail Guide';
 
     return (
-        <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+        <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
             <View style={[styles.page, { backgroundColor: colors.background }]}>
                 <ScrollView
                     contentContainerStyle={styles.scrollContent}
@@ -41,72 +44,87 @@ const Homepage = () => {
                 >
                     {showHome ? (
                         <View style={styles.homeHeader}>
-                            <Pressable
-                                accessibilityLabel="Open your profile"
-                                accessibilityRole="button"
-                                onPress={() => router.push('/profilepage')}
-                                style={styles.homeIdentity}
-                            >
-                                <View style={[styles.homeAvatar, { backgroundColor: colors.accentSoft }]}>
-                                    <Text style={[styles.homeAvatarText, { color: '#FFFFFF' }]}>T</Text>
-                                </View>
-                                <View style={styles.homeIdentityCopy}>
-                                    <Text style={[styles.homeGreeting, { color: colors.foreground }]}>
-                                        Hi, Trail Explorer
-                                    </Text>
-                                    <View style={styles.homeLocation}>
-                                        <Text style={[styles.homeLocationIcon, { color: '#FFFFFF' }]}>⌖</Text>
-                                        <Text
-                                            numberOfLines={1}
-                                            style={[styles.homeLocationText, { color: colors.muted }]}
-                                        >
-                                            Talaingod · Davao del Norte
-                                        </Text>
-                                    </View>
-                                </View>
-                            </Pressable>
-                            <View style={styles.headerActions}>
-                                <Pressable
-                                    accessibilityLabel="Notifications"
-                                    accessibilityRole="button"
-                                    onPress={() =>
-                                        Alert.alert(
-                                            'Notifications',
-                                            'Hike notifications are not available yet.',
-                                        )
-                                    }
-                                    style={[
-                                        styles.settingsBadge,
-                                        { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
-                                    ]}
-                                >
+                            <View style={styles.homeHeaderTop}>
+                                <View style={styles.homeBrand}>
                                     <Image
-                                        source={HOME_NAV_ICONS.Notification}
-                                        style={[styles.homeHeaderIcon, { tintColor: '#FFFFFF' }]}
+                                        accessibilityLabel="LANDAS logo"
+                                        source={require('../../assets/images/LANDAS LOGO.png')}
+                                        style={styles.homeLogo}
                                     />
-                                </Pressable>
-                                <Pressable
-                                    accessibilityLabel="Open settings"
-                                    accessibilityRole="button"
-                                    onPress={() => router.push('/settings_page')}
-                                    style={[
-                                        styles.settingsBadge,
-                                        { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
-                                    ]}
-                                >
-                                    <Text style={[styles.settingsIcon, { color: '#FFFFFF' }]}>⚙</Text>
-                                </Pressable>
+                                    <Text style={styles.wordmark}>
+                                        <Text style={[styles.wordmarkLight, { color: colors.foreground }]}>LAN</Text>
+                                        <Text style={[styles.wordmarkGreen, { color: colors.accent }]}>DAS</Text>
+                                    </Text>
+                                </View>
+                                <View style={styles.headerActions}>
+                                    <Pressable
+                                        accessibilityLabel="Notifications"
+                                        accessibilityRole="button"
+                                        onPress={() =>
+                                            Alert.alert(
+                                                'Notifications',
+                                                'Hike notifications are not available yet.',
+                                            )
+                                        }
+                                        style={[
+                                            styles.settingsBadge,
+                                            { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                                        ]}
+                                    >
+                                        <Image
+                                            source={HOME_NAV_ICONS.Notification}
+                                            style={[styles.homeHeaderIcon, { tintColor: colors.foreground }]}
+                                        />
+                                    </Pressable>
+                                    <Pressable
+                                        accessibilityLabel="Open settings"
+                                        accessibilityRole="button"
+                                        onPress={() => router.push('/settings_page')}
+                                        style={[
+                                            styles.settingsBadge,
+                                            { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                                        ]}
+                                    >
+                                        <Text style={[styles.settingsIcon, { color: colors.foreground }]}>⚙</Text>
+                                    </Pressable>
+                                </View>
+                            </View>
+                            <View
+                                style={[
+                                    styles.searchBar,
+                                    { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                                ]}
+                            >
+                                <Text style={[styles.searchIcon, { color: colors.accent }]}>⌕</Text>
+                                <TextInput
+                                    accessibilityLabel="Search LANDAS"
+                                    placeholder="Search trails, places, and guides"
+                                    placeholderTextColor={colors.muted}
+                                    returnKeyType="search"
+                                    style={[styles.searchInput, { color: colors.foreground }]}
+                                    value={searchQuery}
+                                    onChangeText={setSearchQuery}
+                                />
                             </View>
                         </View>
                     ) : (
                         <View style={styles.header}>
-                            <View>
+                            <Pressable
+                                accessibilityLabel="Return to the Home section"
+                                accessibilityRole="button"
+                                onPress={() => setActiveTab('Home')}
+                                style={styles.headerBrand}
+                            >
+                                <Image
+                                    accessibilityLabel="LANDAS logo"
+                                    source={require('../../assets/images/LANDAS LOGO.png')}
+                                    style={styles.headerLogo}
+                                />
                                 <Text style={styles.wordmark}>
                                     <Text style={[styles.wordmarkLight, { color: colors.foreground }]}>LAN</Text>
                                     <Text style={[styles.wordmarkGreen, { color: colors.accent }]}>DAS</Text>
                                 </Text>
-                                <Text style={[styles.headerCaption, { color: colors.muted }]}>YOUR MOUNTAIN COMPANION</Text>
-                            </View>
+                            </Pressable>
                             <View style={styles.headerActions}>
                                 <Pressable
                                     accessibilityLabel="Open settings"
@@ -114,7 +132,7 @@ const Homepage = () => {
                                     onPress={() => router.push('/settings_page')}
                                     style={[styles.settingsBadge, { backgroundColor: colors.elevatedSurface, borderColor: colors.border }]}
                                 >
-                                    <Text style={[styles.settingsIcon, { color: '#FFFFFF' }]}>⚙</Text>
+                                    <Text style={[styles.settingsIcon, { color: colors.foreground }]}>⚙</Text>
                                 </Pressable>
                                 <Pressable
                                     accessibilityLabel="Open your profile"
@@ -122,7 +140,7 @@ const Homepage = () => {
                                     onPress={() => router.push('/profilepage')}
                                     style={[styles.profileBadge, { backgroundColor: colors.elevatedSurface, borderColor: colors.border }]}
                                 >
-                                    <Text style={[styles.profileInitials, { color: '#FFFFFF' }]}>L</Text>
+                                    <Text style={[styles.profileInitials, { color: colors.foreground }]}>L</Text>
                                 </Pressable>
                             </View>
                         </View>
@@ -132,7 +150,7 @@ const Homepage = () => {
                         <>
                             <View style={styles.homeIntro}>
                                 <Text style={[styles.sectionEyebrow, { color: colors.accent }]}>
-                                    YOUR NEXT ADVENTURE
+                                    FEATURING MOUNT MEGATONG
                                 </Text>
                                 <Text style={[styles.homeIntroTitle, { color: colors.foreground }]}>
                                     Find your way outside.
@@ -158,7 +176,7 @@ const Homepage = () => {
                                     <View style={styles.homeTrailImageTop}>
                                         <View style={styles.homeFeaturedTag}>
                                             <View style={[styles.tagDot, { backgroundColor: colors.accent }]} />
-                                            <Text style={styles.homeFeaturedTagText}>
+                                            <Text style={[styles.homeFeaturedTagText, { color: '#FFFFFF' }]}>
                                                 MOUNTAIN ESCAPE
                                             </Text>
                                         </View>
@@ -230,7 +248,7 @@ const Homepage = () => {
                                     <View style={[styles.homeShortcutIconWrap, { backgroundColor: colors.accentSoft }]}>
                                         <Image
                                             source={HOME_NAV_ICONS.Map}
-                                            style={[styles.homeShortcutIcon, { tintColor: '#FFFFFF' }]}
+                                            style={[styles.homeShortcutIcon, { tintColor: colors.accent }]}
                                         />
                                     </View>
                                     <Text style={[styles.homeShortcutText, { color: colors.foreground }]}>OPEN MAP</Text>
@@ -248,7 +266,7 @@ const Homepage = () => {
                                     <View style={[styles.homeShortcutIconWrap, { backgroundColor: colors.accentSoft }]}>
                                         <Image
                                             source={HOME_NAV_ICONS.Hike}
-                                            style={[styles.homeShortcutIcon, { tintColor: '#FFFFFF' }]}
+                                            style={[styles.homeShortcutIcon, { tintColor: colors.accent }]}
                                         />
                                     </View>
                                     <Text style={[styles.homeShortcutText, { color: colors.foreground }]}>START HIKE</Text>
@@ -267,7 +285,7 @@ const Homepage = () => {
                             </View>
                             <View style={[styles.homeSafetyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                                 <View style={[styles.homeSafetyIconWrap, { backgroundColor: colors.accentSoft }]}>
-                                    <Text style={[styles.homeSafetyIcon, { color: '#FFFFFF' }]}>!</Text>
+                                    <Text style={[styles.homeSafetyIcon, { color: colors.accent }]}>!</Text>
                                 </View>
                                 <View style={styles.homeSafetyCopy}>
                                     <Text style={[styles.homeSafetyTitle, { color: colors.foreground }]}>
@@ -277,6 +295,34 @@ const Homepage = () => {
                                         Confirm Mount Megatong access, weather, and trail conditions before your hike.
                                     </Text>
                                 </View>
+                            </View>
+                            <View style={styles.homeSecondaryLinks}>
+                                <Pressable
+                                    accessibilityLabel="Open the Mount Megatong trail guide"
+                                    accessibilityRole="button"
+                                    onPress={() => setActiveTab('Trail Guide')}
+                                    style={({ pressed }) => [
+                                        styles.homeSecondaryLink,
+                                        { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                                        pressed && styles.buttonPressed,
+                                    ]}
+                                >
+                                    <Text style={[styles.homeSecondaryLinkText, { color: colors.foreground }]}>TRAIL GUIDE</Text>
+                                    <Text style={[styles.homeSecondaryLinkArrow, { color: colors.accent }]}>↗</Text>
+                                </Pressable>
+                                <Pressable
+                                    accessibilityLabel="Open saved destinations"
+                                    accessibilityRole="button"
+                                    onPress={() => setActiveTab('Saved')}
+                                    style={({ pressed }) => [
+                                        styles.homeSecondaryLink,
+                                        { backgroundColor: colors.elevatedSurface, borderColor: colors.border },
+                                        pressed && styles.buttonPressed,
+                                    ]}
+                                >
+                                    <Text style={[styles.homeSecondaryLinkText, { color: colors.foreground }]}>SAVED PLACES</Text>
+                                    <Text style={[styles.homeSecondaryLinkArrow, { color: colors.accent }]}>♡</Text>
+                                </Pressable>
                             </View>
                         </>
                     )}
@@ -308,10 +354,10 @@ const Homepage = () => {
                             </View>
 
                             <View style={[styles.noticeCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                                <Text style={[styles.noticeEyebrow, { color: colors.accent }]}>LOCAL TRAIL INFORMATION</Text>
-                                <Text style={[styles.noticeTitle, { color: colors.foreground }]}>Confirm the details before you go.</Text>
+                                <Text style={[styles.noticeEyebrow, { color: colors.accent }]}>TRAIL INFORMATION · NOT LIVE-VERIFIED</Text>
+                                <Text style={[styles.noticeTitle, { color: colors.foreground }]}>Check with a local guide before you go.</Text>
                                 <Text style={[styles.noticeBody, { color: colors.secondary }]}>
-                                    Trail distance, difficulty, access, and conditions can change. Check with local guides or the relevant local office for current information.
+                                    Landas does not have verified distance, difficulty, elevation, estimated hiking time, or live weather and trail reports for this route. Confirm these details, access, and advisories with a local guide or local office before leaving.
                                 </Text>
                             </View>
 
@@ -367,7 +413,7 @@ const Homepage = () => {
                                 <Text style={[styles.secondaryButtonText, { color: colors.foreground }]}>
                                     {isSaved ? 'SAVED TO YOUR LIST' : 'SAVE THIS DESTINATION'}
                                 </Text>
-                                <Text style={[styles.secondaryButtonArrow, { color: '#FFFFFF' }, isSaved && styles.savedIcon]}>
+                                <Text style={[styles.secondaryButtonArrow, { color: colors.accent }, isSaved && styles.savedIcon]}>
                                     {isSaved ? '♥' : '♡'}
                                 </Text>
                             </Pressable>
@@ -416,7 +462,7 @@ const Homepage = () => {
                                 </Pressable>
                             ) : (
                                 <View style={[styles.emptyState, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                                    <Text style={[styles.emptyIcon, { color: '#FFFFFF' }]}>♡</Text>
+                                    <Text style={[styles.emptyIcon, { color: colors.accent }]}>♡</Text>
                                     <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Nothing saved just yet</Text>
                                     <Text style={[styles.emptyDescription, { color: colors.secondary }]}>
                                         Save Mount Megatong from Home or the Trail Guide to keep it here.
@@ -434,51 +480,7 @@ const Homepage = () => {
                     )}
                 </ScrollView>
 
-                <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    {(['Home', 'Map', 'Hike', 'Trail Guide', 'Saved'] as const).map((tab) => {
-                        const selected = activeTab === tab;
-                        return (
-                            <Pressable
-                                accessibilityLabel={tab === 'Hike' ? 'Open hike tracker' : tab}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected }}
-                                key={tab}
-                                onPress={() =>
-                                    tab === 'Map'
-                                        ? router.push('/mappage')
-                                        : tab === 'Hike'
-                                            ? router.push('/hike_session')
-                                        : setActiveTab(tab)
-                                }
-                                style={({ pressed }) => [
-                                    styles.navItem,
-                                    selected && { backgroundColor: colors.accentSoft },
-                                    pressed && styles.buttonPressed,
-                                ]}
-                            >
-                                <View style={styles.navIconWrap}>
-                                    <Image
-                                        source={HOME_NAV_ICONS[tab]}
-                                        style={[
-                                            styles.navIcon,
-                                            { tintColor: '#FFFFFF' },
-                                        ]}
-                                    />
-                                </View>
-                                <Text
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.navLabel,
-                                        { color: selected ? colors.accent : colors.subtle },
-                                        selected && styles.navLabelSelected,
-                                    ]}
-                                >
-                                    {tab}
-                                </Text>
-                            </Pressable>
-                        );
-                    })}
-                </View>
+
             </View>
         </SafeAreaView>
     );
@@ -518,7 +520,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#080A08',
     },
     scrollContent: {
-        paddingBottom: 96,
+        paddingBottom: spacing.card,
     },
     header: {
         flexDirection: 'row',
@@ -526,6 +528,16 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 24,
         paddingTop: 10,
+    },
+    headerBrand: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    headerLogo: {
+        width: 38,
+        height: 38,
+        resizeMode: 'contain',
     },
     wordmark: {
         fontSize: 27,
@@ -538,70 +550,54 @@ const styles = StyleSheet.create({
     wordmarkGreen: {
         color: '#19F000',
     },
-    headerCaption: {
-        marginTop: -3,
-        color: '#888D87',
-        fontSize: 8,
-        fontWeight: '700',
-        letterSpacing: 1.5,
-    },
     headerActions: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 9,
     },
     homeHeader: {
+        marginHorizontal: spacing.screen,
+        marginTop: 12,
+        marginBottom: spacing.section,
+    },
+    homeHeaderTop: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginHorizontal: 20,
-        marginTop: 10,
-        marginBottom: 18,
     },
-    homeIdentity: {
-        flex: 1,
+    homeBrand: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        marginRight: 8,
+        gap: 8,
     },
-    homeAvatar: {
-        width: 42,
-        height: 42,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 21,
-    },
-    homeAvatarText: {
-        fontSize: 16,
-        fontWeight: '900',
-    },
-    homeIdentityCopy: {
-        flex: 1,
-    },
-    homeGreeting: {
-        fontSize: 14,
-        fontWeight: '800',
-    },
-    homeLocation: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        marginTop: 3,
-    },
-    homeLocationIcon: {
-        fontSize: 12,
-        fontWeight: '800',
-    },
-    homeLocationText: {
-        flexShrink: 1,
-        fontSize: 8,
-        fontWeight: '600',
+    homeLogo: {
+        width: 40,
+        height: 40,
+        resizeMode: 'contain',
     },
     homeHeaderIcon: {
         width: 19,
         height: 19,
         resizeMode: 'contain',
+    },
+    searchBar: {
+        height: 50,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginTop: 16,
+        paddingHorizontal: 16,
+        borderWidth: 1,
+        borderRadius: 17,
+    },
+    searchIcon: {
+        fontSize: 22,
+        fontWeight: '700',
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 12,
+        paddingVertical: 0,
     },
     settingsBadge: {
         width: 40,
@@ -656,36 +652,36 @@ const styles = StyleSheet.create({
         fontSize: 13,
     },
     homeIntro: {
-        marginHorizontal: 20,
-        marginBottom: 18,
+        marginHorizontal: 22,
+        marginBottom: 20,
     },
     homeIntroTitle: {
-        marginTop: 6,
-        fontSize: 27,
+        marginTop: 7,
+        fontSize: typeScale.title,
         fontWeight: '800',
-        letterSpacing: -0.8,
+        letterSpacing: -1,
     },
     homeIntroBody: {
-        marginTop: 5,
-        fontSize: 12,
-        lineHeight: 18,
+        marginTop: 7,
+        fontSize: 13,
+        lineHeight: 20,
     },
     homeShortcuts: {
         flexDirection: 'row',
-        gap: 10,
+        gap: 12,
         marginHorizontal: 20,
         marginTop: 0,
     },
     homeShortcut: {
         flex: 1,
-        minHeight: 96,
+        minHeight: 92,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 9,
-        paddingHorizontal: 4,
-        paddingVertical: 11,
+        gap: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 12,
         borderWidth: 1,
-        borderRadius: 18,
+        borderRadius: 22,
     },
     homeShortcutIconWrap: {
         width: 40,
@@ -709,18 +705,18 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
         justifyContent: 'space-between',
         marginHorizontal: 22,
-        marginTop: 25,
-        marginBottom: 12,
+        marginTop: 28,
+        marginBottom: 14,
     },
     homeTrailCard: {
-        marginHorizontal: 20,
+        marginHorizontal: 18,
         overflow: 'hidden',
         borderWidth: 1,
-        borderRadius: 24,
+        borderRadius: radius.hero,
         backgroundColor: '#151A15',
     },
     homeTrailImageFrame: {
-        height: 350,
+        height: 365,
         position: 'relative',
     },
     homeTrailImage: {
@@ -733,9 +729,9 @@ const styles = StyleSheet.create({
     },
     homeTrailImageTop: {
         position: 'absolute',
-        top: 14,
-        right: 14,
-        left: 14,
+        top: 16,
+        right: 16,
+        left: 16,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -768,9 +764,9 @@ const styles = StyleSheet.create({
     },
     homeHeroCopy: {
         position: 'absolute',
-        right: 18,
-        bottom: 18,
-        left: 18,
+        right: 20,
+        bottom: 20,
+        left: 20,
     },
     homeHeroLocation: {
         color: 'rgba(255, 255, 255, 0.82)',
@@ -779,11 +775,11 @@ const styles = StyleSheet.create({
         letterSpacing: 1.15,
     },
     homeHeroTitle: {
-        marginTop: 5,
+        marginTop: 6,
         color: '#FFFFFF',
-        fontSize: 30,
+        fontSize: 33,
         fontWeight: '900',
-        letterSpacing: -0.7,
+        letterSpacing: -0.9,
     },
     homeHeroSubtitle: {
         marginTop: 3,
@@ -818,7 +814,7 @@ const styles = StyleSheet.create({
         marginHorizontal: 20,
         padding: 15,
         borderWidth: 1,
-        borderRadius: 18,
+        borderRadius: radius.card,
     },
     homeSafetyIconWrap: {
         width: 34,
@@ -842,6 +838,33 @@ const styles = StyleSheet.create({
         marginTop: 4,
         fontSize: 11,
         lineHeight: 16,
+    },
+    homeSecondaryLinks: {
+        flexDirection: 'row',
+        gap: 10,
+        marginHorizontal: 20,
+        marginTop: 14,
+    },
+    homeSecondaryLink: {
+        flex: 1,
+        minHeight: 50,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        paddingHorizontal: 14,
+        borderWidth: 1,
+        borderRadius: radius.control,
+    },
+    homeSecondaryLinkText: {
+        flexShrink: 1,
+        fontSize: 10,
+        fontWeight: '800',
+        letterSpacing: 0.35,
+    },
+    homeSecondaryLinkArrow: {
+        fontSize: 17,
+        fontWeight: '800',
     },
     destinationCard: {
         height: 315,
@@ -1321,56 +1344,5 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         letterSpacing: 0.6,
     },
-    bottomBar: {
-        position: 'absolute',
-        right: 16,
-        bottom: 10,
-        left: 16,
-        zIndex: 10,
-        minHeight: 72,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        gap: 5,
-        paddingHorizontal: 8,
-        paddingVertical: 7,
-        borderWidth: 1,
-        borderRadius: 26,
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.22,
-        shadowRadius: 14,
-        elevation: 10,
-    },
-    navItem: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minWidth: 0,
-        minHeight: 56,
-        gap: 3,
-        paddingHorizontal: 2,
-        paddingVertical: 5,
-        borderRadius: 18,
-    },
-    navIconWrap: {
-        width: 25,
-        height: 25,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    navIcon: {
-        width: 19,
-        height: 19,
-        resizeMode: 'contain',
-    },
-    navLabel: {
-        fontSize: 8,
-        fontWeight: '700',
-        letterSpacing: 0.1,
-        textAlign: 'center',
-    },
-    navLabelSelected: {
-        fontWeight: '900',
-    },
+
 });
